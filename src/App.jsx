@@ -175,7 +175,7 @@ function App() {
   const nav = viewMode==="admin" && isAdmin ? [
     ["home","Hallinnan etusivu",Home],["applications","Hakemukset",ClipboardList],["employees","Työntekijät",Users],["commissions","Provisiot",Settings],["notices","Ilmoitukset",Bell],["invoices","Kaikki laskutukset",FileText]
   ] : [
-    ...[["home","Etusivu",Home],["invoices","Laskutukset",FileText],...(!approved?[["apply","Käyttöoikeushakemus",ClipboardList]]:[]),["profile","Oma profiili",UserRound]]
+    ["home","Etusivu",Home],["invoices","Laskutukset",FileText],...(!approved?[["apply","Käyttöoikeushakemus",ClipboardList]]:[]),["profile","Oma profiili",UserRound]
   ];
 
   return <div className={`app-shell ${viewMode==="admin"&&isAdmin?"admin-layout":"employee-layout"}`}>
