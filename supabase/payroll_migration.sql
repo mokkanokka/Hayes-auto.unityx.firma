@@ -156,3 +156,6 @@ drop policy if exists "approved delete invoices" on public.invoices;
 create policy "approved delete invoices"
 on public.invoices for delete to authenticated
 using (public.is_hayes_employee());
+
+-- Refresh the Supabase/PostgREST schema cache so the app can see the table.
+notify pgrst, 'reload schema';
