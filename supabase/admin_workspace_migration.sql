@@ -1,5 +1,29 @@
 -- Hayes Auto: admin workspace and employee announcements
--- Run this after payroll_migration.sql in Supabase SQL Editor.
+-- Self-contained role helpers, so this migration can run independently.
+
+create or replace function public.is_hayes_admin()
+returns boolean language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.profiles
+    where id = auth.uid() and role in ('admin','toimitusjohtaja'));
+$$;
+
+create or replace function public.is_hayes_ceo()
+returns boolean language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.profiles
+    where id = auth.uid() and role in ('admin','toimitusjohtaja'));
+$$;
+
+create or replace function public.is_hayes_employee()
+returns boolean language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.profiles
+    where id = auth.uid()
+      and role in ('employee','admin','harjoittelija','mekaanikko',
+                   'kokenut','vara_toimitusjohtaja','toimitusjohtaja'));
+$$;
+
 
 create table if not exists public.notices (
   id uuid primary key default gen_random_uuid(),
