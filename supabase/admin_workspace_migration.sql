@@ -27,4 +27,8 @@ create policy "CEO delete notices"
 on public.notices for delete to authenticated
 using (public.is_hayes_ceo());
 
+grant usage on schema public to authenticated;
 grant select, insert, delete on public.notices to authenticated;
+
+-- Refresh the PostgREST schema cache so the new table is visible immediately.
+notify pgrst, 'reload schema';
