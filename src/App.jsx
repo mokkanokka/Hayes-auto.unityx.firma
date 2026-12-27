@@ -166,11 +166,11 @@ function App() {
   if (!session) return <div className="login-wrap"><div className="login-card"><div className="brand-mark"><CarFront/></div><div className="eyebrow">HAYES AUTO</div><h1>Mekaanikon portaali</h1><p>Kirjaudu Discordilla jatkaaksesi Hayes Auton laskutusjärjestelmään.</p><button className="primary full" onClick={signIn}>Kirjaudu Discordilla</button><small>Vain ylläpitäjien hyväksymät käyttäjät pääsevät järjestelmään.</small></div></div>;
 
   const approved = ["admin","employee","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(profile?.role);
-  const nav = [
-    ["home","Etusivu",Home],["invoices","Laskutukset",FileText],
-    ["apply","Käyttöoikeushakemus",ClipboardList],
-    ...(profile?.role==="admin" || profile?.role==="toimitusjohtaja" ? [["applications","Hakemukset",Users],["commissions","Provisiot",Settings]] : []),
-    ["profile","Oma profiili",UserRound]
+  const isAdmin = profile?.role==="admin" || profile?.role==="toimitusjohtaja";
+  const nav = viewMode==="admin" && isAdmin ? [
+    ["home","Hallinnan etusivu",Home],["applications","Hakemukset",ClipboardList],["employees","Työntekijät",Users],["commissions","Provisiot",Settings],["notices","Ilmoitukset",Bell],["invoices","Kaikki laskutukset",FileText]
+  ] : [
+    ["home","Etusivu",Home],["invoices","Laskutukset",FileText],["apply","Käyttöoikeushakemus",ClipboardList],["profile","Oma profiili",UserRound]
   ];
 
   return <div className="app-shell">
