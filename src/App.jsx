@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { isConfigured, supabase } from "./supabase";
 
-const money = (n) => new Intl.NumberFormat("fi-FI", { maximumFractionDigits: 0 }).format(Number(n || 0)) + " €";
+const money = (n) => new Intl.NumberFormat("fi-FI", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n || 0)) + " €";
 const dateFi = (d) => new Date(d).toLocaleDateString("fi-FI", { day: "2-digit", month: "2-digit", year: "numeric" });
 const weekStart = () => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return d; };
 
@@ -23,7 +23,7 @@ function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
   const [search, setSearch] = useState("");
-  const [form, setForm] = useState({ character_name:"", vehicle:"", plate:"", work:"", amount:"" });
+  const [form, setForm] = useState({ character_name:"", vehicle:"", work:"", amount:"" });
   const [applyText, setApplyText] = useState("");
 
   useEffect(() => {
@@ -84,18 +84,12 @@ function App() {
     if (!profile?.character_name) return setNotice("Tallenna ensin pelihahmosi nimi profiiliin.");
     const amount = Number(form.amount);
     if (!form.work.trim() || !Number.isFinite(amount) || amount <= 0) return setNotice("Tarkista työn kuvaus ja summa.");
-    const roleKey = profile.role === "admin" || profile.role === "toimitusjohtaja" ? "toimitusjohtaja" : profile.role === "vara_toimitusjohtaja" ? "vara_toimitusjohtaja" : profile.role === "kokenut" ? "kokenut" : profile.role === "harjoittelija" ? "harjoittelija" : "mekaanikko";
-    const taxAmount = Math.round(amount * 0.35 * 100) / 100;
-    const netAmount = Math.round((amount - taxAmount) * 100) / 100;
-    const commissionRate = Number(commissions[roleKey] ?? 30);
-    const commissionAmount = Math.round(netAmount * commissionRate) / 100;
     const {error} = await supabase.from("invoices").insert({
       created_by:session.user.id, employee_name:profile.discord_name || session.user.user_metadata?.full_name || "Työntekijä",
-      character_name:profile.character_name, vehicle:form.vehicle.trim(), work:form.work.trim(), amount,
-      tax_amount:taxAmount, net_amount:netAmount, commission_rate:commissionRate, commission_amount:commissionAmount
+      character_name:profile.character_name, vehicle:form.vehicle.trim(), work:form.work.trim(), amount
     });
     if (error) return setNotice(error.message);
-    setShowInvoice(false); setForm({character_name:"",vehicle:"",plate:"",work:"",amount:""});
+    setShowInvoice(false); setForm({character_name:"",vehicle:"",work:"",amount:""});
     setNotice("Laskutus kirjattu."); loadData();
   }
 
@@ -118,7 +112,7 @@ function App() {
     const {error} = await supabase.from("applications").update({status, reviewed_at:new Date().toISOString()}).eq("id",id);
     if (error) return setNotice(error.message);
     if (status === "approved") {
-      const {error:pe} = await supabase.from("profiles").update({role:"employee", application_status:"approved"}).eq("id",userId);
+      const {error:pe} = await supabase.from("profiles").update({role:"mekaanikko", application_status:"approved"}).eq("id",userId);
       if (pe) return setNotice(pe.message);
     } else {
       await supabase.from("profiles").update({application_status:"rejected"}).eq("id",userId);
@@ -131,7 +125,7 @@ function App() {
   const own = invoices.filter(x=>x.created_by===session?.user?.id);
   const week = invoices.filter(x=>new Date(x.created_at)>=weekStart());
   const ranking = Object.values(week.reduce((acc,x)=>{const k=x.created_by; acc[k] ||= {name:x.employee_name,total:0,count:0}; acc[k].total+=Number(x.net_amount ?? x.amount); acc[k].count++; return acc;},{})).sort((a,b)=>b.total-a.total);
-  const filtered = invoices.filter(x => [x.character_name,x.employee_name,x.vehicle,x.plate,x.work].join(" ").toLowerCase().includes(search.toLowerCase()));
+  const filtered = invoices.filter(x => [x.character_name,x.employee_name,x.vehicle,x.work].join(" ").toLowerCase().includes(search.toLowerCase()));
   const meta = session?.user?.user_metadata || {};
   const displayName = profile?.discord_name || meta.full_name || meta.name || "Työntekijä";
 
@@ -139,7 +133,7 @@ function App() {
   if (loading) return <div className="loading">Ladataan Hayes Autoa…</div>;
   if (!session) return <div className="login-wrap"><div className="login-card"><div className="brand-mark"><CarFront/></div><div className="eyebrow">HAYES AUTO</div><h1>Mekaanikon portaali</h1><p>Kirjaudu Discordilla jatkaaksesi Hayes Auton laskutusjärjestelmään.</p><button className="primary full" onClick={signIn}>Kirjaudu Discordilla</button><small>Vain ylläpitäjien hyväksymät käyttäjät pääsevät järjestelmään.</small></div></div>;
 
-  const approved = profile?.role === "admin" || profile?.role === "employee";
+  const approved = ["admin","employee","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(profile?.role);
   const nav = [
     ["home","Etusivu",Home],["invoices","Laskutukset",FileText],
     ["apply","Käyttöoikeushakemus",ClipboardList],
@@ -159,7 +153,7 @@ function App() {
       {notice&&<div className="toast" onClick={()=>setNotice("")}>{notice}<X size={15}/></div>}
       {!approved ? <section className="panel pending-panel"><div className="pending-icon"><Clock3/></div><h2>{profile?.application_status==="pending"?"Hakemuksesi odottaa käsittelyä":"Et ole vielä saanut käyttöoikeutta"}</h2><p>{profile?.application_status==="pending"?"Ylläpitäjät käsittelevät hakemuksesi. Saat käyttöoikeuden, kun hakemus hyväksytään.":"Lähetä käyttöoikeushakemus Hayes Auton ylläpitäjille. Pääset käyttämään laskutusjärjestelmää hyväksynnän jälkeen."}</p><button className="secondary" onClick={()=>setPage("apply")}>Avaa hakemus</button></section> :
       <>
-      {page==="home"&&<><section className="welcome panel"><div className="welcome-top"><div className="welcome-icon"><CarFront/></div><div><h1>Tervetuloa, {displayName}!</h1><p>{profile?.role==="admin" || profile?.role==="toimitusjohtaja"?"Hayes Auto · Toimitusjohtaja":profile?.role==="vara_toimitusjohtaja"?"Hayes Auto · Vara-toimitusjohtaja":profile?.role==="kokenut"?"Hayes Auto · Kokenut":profile?.role==="harjoittelija"?"Hayes Auto · Harjoittelija":"Hayes Auto · Mekaanikko"} · {profile?.character_name || "Pelihahmoa ei asetettu"}</p></div></div><div className="stats-grid"><Stat label="Omat laskutukset verojen jälkeen" value={money(own.reduce((s,x)=>s+Number(x.net_amount ?? x.amount),0))} icon={CircleDollarSign}/><Stat label="Maksettava palkka" value={money(own.reduce((s,x)=>s+Number(x.commission_amount ?? 0),0))} icon={CircleDollarSign}/><Stat label="Kaikki laskutukset" value={money(total)} icon={ChartNoAxesCombined}/><Stat label="Laskuja yhteensä" value={invoices.length} icon={ClipboardList}/></div><div className="action-row"><button className="primary" onClick={()=>setShowInvoice(true)}><Plus size={17}/> Kirjaa laskutus</button><button className="secondary" onClick={()=>setPage("profile")}><Settings size={16}/> Oma profiili</button></div></section>
+      {page==="home"&&<><section className="welcome panel"><div className="welcome-top"><div className="welcome-icon"><CarFront/></div><div><h1>Tervetuloa, {displayName}!</h1><p>{profile?.role==="admin" || profile?.role==="toimitusjohtaja"?"Hayes Auto · Toimitusjohtaja":profile?.role==="vara_toimitusjohtaja"?"Hayes Auto · Vara-toimitusjohtaja":profile?.role==="kokenut"?"Hayes Auto · Kokenut":profile?.role==="harjoittelija"?"Hayes Auto · Harjoittelija":"Hayes Auto · Mekaanikko"} · {profile?.character_name || "Pelihahmoa ei asetettu"}</p></div></div><div className="stats-grid"><Stat label="Omat laskutukset verojen jälkeen" value={money(own.reduce((s,x)=>s+Number(x.net_amount ?? x.amount),0))} icon={CircleDollarSign}/><Stat label="Maksettava palkka" value={money(own.reduce((s,x)=>s+Number(x.commission_amount ?? 0),0))} icon={CircleDollarSign}/><Stat label="Kaikki laskutukset verojen jälkeen" value={money(total)} icon={ChartNoAxesCombined}/><Stat label="Laskuja yhteensä" value={invoices.length} icon={ClipboardList}/></div><div className="action-row"><button className="primary" onClick={()=>setShowInvoice(true)}><Plus size={17}/> Kirjaa laskutus</button><button className="secondary" onClick={()=>setPage("profile")}><Settings size={16}/> Oma profiili</button></div></section>
       <div className="content-grid"><section className="panel"><PanelTitle icon={Activity} title="Viimeisimmät laskutukset" action="Näytä kaikki" onAction={()=>setPage("invoices")}/><InvoiceRows items={invoices.slice(0,6)} onDelete={deleteInvoice}/></section><section className="panel"><PanelTitle icon={ChartNoAxesCombined} title="Viikon laskuttajat"/>{ranking.length?ranking.slice(0,8).map((r,i)=><div className="rank-row" key={r.name+i}><b className="rank-number">#{i+1}</b><div className="rank-avatar">{r.name.slice(0,1)}</div><div className="rank-name"><b>{r.name}</b><span>{r.count} laskua</span></div><strong>{money(r.total)}</strong></div>):<Empty text="Tällä viikolla ei ole vielä laskutuksia."/ >}</section></div></>}
       {page==="invoices"&&<section className="panel"><PanelTitle icon={FileText} title="Laskutushistoria" action={<button className="primary compact" onClick={()=>setShowInvoice(true)}><Plus size={15}/> Uusi laskutus</button>}/><div className="searchbox"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Hae hahmolla, työntekijällä, ajoneuvolla tai työllä…"/></div><InvoiceRows items={filtered} onDelete={deleteInvoice}/></section>}
       {page==="profile"&&<section className="panel narrow"><PanelTitle icon={UserRound} title="Oma profiili"/><div className="profile-summary"><div className="avatar large">{displayName.slice(0,1).toUpperCase()}</div><div><b>{displayName}</b><span>{session.user.email || "Discord-käyttäjä"}</span></div><BadgeCheck className="verified"/></div><form onSubmit={saveCharacter} className="form"><label>Pelihahmon nimi <em>Pakollinen laskutuksissa</em><input required value={form.character_name || profile?.character_name || ""} onChange={e=>setForm({...form,character_name:e.target.value})} placeholder="Esim. Joonas Hayes"/></label><p className="hint">Tallennat nimen kerran. Se lisätään automaattisesti kaikkiin tekemiisi uusiin laskutuksiin.</p><button className="primary">Tallenna pelihahmon nimi</button></form></section>}
@@ -170,7 +164,7 @@ function App() {
       }
       <footer>HAYES AUTO <span>·</span> Laskutusjärjestelmä</footer>
     </main>
-    {showInvoice&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowInvoice(false)}}><div className="modal"><div className="modal-head"><div><span className="eyebrow">HAYES AUTO</span><h2>Uusi laskutus</h2></div><button className="icon-btn" onClick={()=>setShowInvoice(false)}><X/></button></div><form className="form" onSubmit={createInvoice}><div className="autofill"><BadgeCheck size={17}/><div><b>{profile?.character_name||"Pelihahmo puuttuu"}</b><span>Pelihahmo lisätään automaattisesti profiilistasi.</span></div></div><label>Ajoneuvo<input value={form.vehicle} onChange={e=>setForm({...form,vehicle:e.target.value})} placeholder="Esim. Nissan Skyline R34"/></label><p className="hint">Verot -35 % vähennetään laskutuksesta automaattisesti. Provisio lasketaan jäljelle jäävästä summasta.</p><label>Mitä ajoneuvolle tehtiin?<textarea required rows="4" value={form.work} onChange={e=>setForm({...form,work:e.target.value})} placeholder="Esim. Värinvaihto, moottoripäivitys…"/></label><label>Laskun summa (€)<input required type="number" min="1" step="1" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="25000"/></label><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setShowInvoice(false)}>Peruuta</button><button className="primary"><Plus size={16}/> Tallenna laskutus</button></div></form></div></div>}
+    {showInvoice&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowInvoice(false)}}><div className="modal"><div className="modal-head"><div><span className="eyebrow">HAYES AUTO</span><h2>Uusi laskutus</h2></div><button className="icon-btn" onClick={()=>setShowInvoice(false)}><X/></button></div><form className="form" onSubmit={createInvoice}><div className="autofill"><BadgeCheck size={17}/><div><b>{profile?.character_name||"Pelihahmo puuttuu"}</b><span>Pelihahmo lisätään automaattisesti profiilistasi.</span></div></div><label>Ajoneuvo<input value={form.vehicle} onChange={e=>setForm({...form,vehicle:e.target.value})} placeholder="Esim. Nissan Skyline R34"/></label><p className="hint tax-hint">Verot -35 % vähennetään automaattisesti. Työntekijän provisio lasketaan jäljelle jäävästä 65 prosentista.</p><label>Mitä ajoneuvolle tehtiin?<textarea required rows="4" value={form.work} onChange={e=>setForm({...form,work:e.target.value})} placeholder="Esim. Värinvaihto, moottoripäivitys…"/></label><label>Laskun summa (€)<input required type="number" min="1" step="1" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="25000"/></label><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setShowInvoice(false)}>Peruuta</button><button className="primary"><Plus size={16}/> Tallenna laskutus</button></div></form></div></div>}
   </div>;
 }
 
@@ -178,6 +172,6 @@ function SetupScreen(){return <div className="login-wrap"><div className="login-
 function Stat({label,value,icon:Icon}){return <div className="stat"><div className="stat-top"><span>{label}</span><Icon size={17}/></div><strong>{value}</strong></div>}
 function PanelTitle({icon:Icon,title,action,onAction}){return <div className="panel-title"><h3><Icon size={17}/>{title}</h3>{action&&(typeof action==="string"?<button className="text-action" onClick={onAction}>{action}</button>:action)}</div>}
 function Empty({text}){return <div className="empty">{text}</div>}
-function InvoiceRows({items,onDelete}){return items.length?<div className="invoice-list">{items.map(x=><div className="invoice-row" key={x.id}><div className="invoice-icon"><CarFront size={17}/></div><div className="invoice-detail"><b>{x.work}</b><span>{x.character_name} · {x.employee_name} · {dateFi(x.created_at)}{x.vehicle?` · ${x.vehicle}`:""} · Veroton: {money(x.net_amount ?? x.amount)}{x.commission_amount!=null?` · Palkka: ${money(x.commission_amount)}`:""}</span></div><strong>{money(x.net_amount ?? x.amount)}</strong><button className="icon-btn delete-invoice" title="Poista lasku" onClick={()=>onDelete?.(x.id)}><Trash2 size={16}/></button></div>)}</div>:<Empty text="Laskutuksia ei löytynyt."/>}
+function InvoiceRows({items,onDelete}){return items.length?<div className="invoice-list">{items.map(x=><div className="invoice-row" key={x.id}><div className="invoice-icon"><CarFront size={17}/></div><div className="invoice-detail"><b>{x.work}</b><span>{x.character_name} · {x.employee_name} · {dateFi(x.created_at)}{x.vehicle?` · ${x.vehicle}`:""} · Verot -35 % · Palkka: {money(x.commission_amount ?? 0)}</span></div><strong>{money(x.net_amount ?? x.amount)}</strong><button className="icon-btn delete-invoice" title="Poista lasku" onClick={()=>onDelete?.(x.id)}><Trash2 size={16}/></button></div>)}</div>:<Empty text="Laskutuksia ei löytynyt."/>}
 
 export default App;
