@@ -46,14 +46,20 @@ function App() {
     const [{data:p}, {data:i}, {data:c}, {data:n}] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
       supabase.from("invoices").select("*").order("created_at", {ascending:false}).limit(500),
-      supabase.from("commission_settings").select("*")
+      supabase.from("commission_settings").select("*"),
+      supabase.from("notices").select("*").order("created_at", {ascending:false}).limit(100)
     ]);
     setProfile(p || null);
-    setInvoices(i || []);\n    setNotices(n || []);
+    setInvoices(i || []);
+    setNotices(n || []);
     if (c?.length) setCommissions(Object.fromEntries(c.map(x=>[x.role_key,Number(x.percentage)])));
     if (p?.role === "admin" || p?.role === "toimitusjohtaja") {
-      const {data:a} = await supabase.from("applications").select("*, profiles!applications_user_id_fkey(discord_name, character_name)").order("created_at", {ascending:false});
+      const [{data:a}, {data:e}] = await Promise.all([
+        supabase.from("applications").select("*, profiles!applications_user_id_fkey(discord_name, character_name)").order("created_at", {ascending:false}),
+        supabase.from("profiles").select("*").order("created_at", {ascending:false})
+      ]);
       setApplications(a || []);
+      setEmployees(e || []);
     }
     setLoading(false);
   }
@@ -106,7 +112,28 @@ function App() {
     setNotice("Lasku poistettu.");
   }
 
-  async function createNotice(e) {\n    e.preventDefault();\n    if (!noticeTitle.trim() || !noticeBody.trim()) return setNotice("Täytä ilmoituksen otsikko ja sisältö.");\n    const {error} = await supabase.from("notices").insert({title:noticeTitle.trim(), body:noticeBody.trim(), created_by:session.user.id, author_name:displayName});\n    if (error) return setNotice(error.message);\n    setNoticeTitle(""); setNoticeBody(""); setNotice("Ilmoitus julkaistu etusivulle."); loadData();\n  }\n\n  async function deleteNotice(id) {\n    if (!window.confirm("Poistetaanko ilmoitus?")) return;\n    const {error} = await supabase.from("notices").delete().eq("id",id);\n    if (error) return setNotice(error.message);\n    setNotices(prev=>prev.filter(x=>x.id!==id)); setNotice("Ilmoitus poistettu.");\n  }\n\n  async function updateEmployeeRole(id, role) {\n    const {error} = await supabase.from("profiles").update({role}).eq("id",id);\n    if (error) return setNotice(error.message);\n    setEmployees(prev=>prev.map(x=>x.id===id?{...x,role}:x)); setNotice("Työntekijän rooli päivitetty.");\n  }\n\n  async function saveCommissions() {
+  async function createNotice(e) {
+    e.preventDefault();
+    if (!noticeTitle.trim() || !noticeBody.trim()) return setNotice("Täytä ilmoituksen otsikko ja sisältö.");
+    const {error} = await supabase.from("notices").insert({title:noticeTitle.trim(), body:noticeBody.trim(), created_by:session.user.id, author_name:displayName});
+    if (error) return setNotice(error.message);
+    setNoticeTitle(""); setNoticeBody(""); setNotice("Ilmoitus julkaistu etusivulle."); loadData();
+  }
+
+  async function deleteNotice(id) {
+    if (!window.confirm("Poistetaanko ilmoitus?")) return;
+    const {error} = await supabase.from("notices").delete().eq("id",id);
+    if (error) return setNotice(error.message);
+    setNotices(prev=>prev.filter(x=>x.id!==id)); setNotice("Ilmoitus poistettu.");
+  }
+
+  async function updateEmployeeRole(id, role) {
+    const {error} = await supabase.from("profiles").update({role}).eq("id",id);
+    if (error) return setNotice(error.message);
+    setEmployees(prev=>prev.map(x=>x.id===id?{...x,role}:x)); setNotice("Työntekijän rooli päivitetty.");
+  }
+
+  async function saveCommissions() {
     const rows = Object.entries(commissions).map(([role_key,percentage])=>({role_key,percentage:Number(percentage)}));
     const {error} = await supabase.from("commission_settings").upsert(rows,{onConflict:"role_key"});
     if (error) return setNotice(error.message);
@@ -164,7 +191,9 @@ function App() {
       {page==="profile"&&<section className="panel narrow"><PanelTitle icon={UserRound} title="Oma profiili"/><div className="profile-summary"><div className="avatar large">{displayName.slice(0,1).toUpperCase()}</div><div><b>{displayName}</b><span>{session.user.email || "Discord-käyttäjä"}</span></div><BadgeCheck className="verified"/></div><form onSubmit={saveCharacter} className="form"><label>Pelihahmon nimi <em>Pakollinen laskutuksissa</em><input required value={form.character_name || profile?.character_name || ""} onChange={e=>setForm({...form,character_name:e.target.value})} placeholder="Esim. Joonas Hayes"/></label><p className="hint">Tallennat nimen kerran. Se lisätään automaattisesti kaikkiin tekemiisi uusiin laskutuksiin.</p><button className="primary">Tallenna pelihahmon nimi</button></form></section>}
       {page==="apply"&&<section className="panel narrow"><PanelTitle icon={ClipboardList} title="Käyttöoikeushakemus"/>{profile?.application_status==="pending"?<div className="status-box"><Clock3/> Hakemus on käsittelyssä.</div>:profile?.application_status==="approved"?<div className="status-box success"><Check/> Käyttöoikeutesi on hyväksytty.</div>:<form className="form" onSubmit={submitApplication}><p className="muted">Kerro lyhyesti, kuka olet Hayes Autossa ja miksi tarvitset pääsyn laskutusjärjestelmään.</p><label>Hakemuksen viesti<textarea required rows="5" value={applyText} onChange={e=>setApplyText(e.target.value)} placeholder="Kirjoita hakemuksesi tähän…"/></label><button className="primary">Lähetä hakemus</button></form>}</section>}
       {page==="commissions"&&(profile?.role==="admin" || profile?.role==="toimitusjohtaja")&&<section className="panel narrow"><PanelTitle icon={Settings} title="Roolien provisiot"/><p className="muted">Provisio lasketaan laskutuksen verojen jälkeisestä 65 prosentista. Vain toimitusjohtaja voi muuttaa näitä prosentteja.</p><div className="form">{[["harjoittelija","Harjoittelija"],["mekaanikko","Mekaanikko"],["kokenut","Kokenut"],["vara_toimitusjohtaja","Vara-toimitusjohtaja"],["toimitusjohtaja","Toimitusjohtaja"]].map(([key,label])=><label key={key}>{label} (%)<input type="number" min="0" max="100" step="1" value={commissions[key]??0} onChange={e=>setCommissions({...commissions,[key]:e.target.value})}/></label>)}<button className="primary" onClick={saveCommissions}><Save size={16}/> Tallenna provisiot</button></div></section>}
-      {page==="employees"&&isAdmin&&<section className="panel"><PanelTitle icon={Users} title="Työntekijät"/><p className="muted">Hallinnoi hyväksyttyjen työntekijöiden rooleja.</p>{employees.filter(e=>["employee","admin","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(e.role)).map(e=><div className="employee-row" key={e.id}><div><b>{e.discord_name||"Discord-käyttäjä"}</b><span>{e.character_name||"Pelihahmoa ei asetettu"}</span></div><select value={e.role} disabled={e.role==="admin"||e.role==="toimitusjohtaja"} onChange={ev=>updateEmployeeRole(e.id,ev.target.value)}><option value="harjoittelija">Harjoittelija</option><option value="mekaanikko">Mekaanikko</option><option value="kokenut">Kokenut</option><option value="vara_toimitusjohtaja">Vara-toimitusjohtaja</option><option value="toimitusjohtaja">Toimitusjohtaja</option></select></div>)}</section>}\n      {page==="notices"&&isAdmin&&<section className="panel"><PanelTitle icon={Bell} title="Ilmoitusten hallinta"/><form className="form notice-form" onSubmit={createNotice}><label>Ilmoituksen otsikko<input required value={noticeTitle} onChange={e=>setNoticeTitle(e.target.value)} placeholder="Esim. Henkilöstöpalaveri"/></label><label>Ilmoituksen sisältö<textarea required rows="4" value={noticeBody} onChange={e=>setNoticeBody(e.target.value)} placeholder="Kirjoita työntekijöille näkyvä ilmoitus…"/></label><button className="primary"><Plus size={16}/> Julkaise ilmoitus</button></form><div className="notice-admin-list"><h3>Julkaistut ilmoitukset</h3>{notices.length?notices.map(n=><div className="notice-card" key={n.id}><div className="notice-head"><b>{n.title}</b><button className="icon-btn delete-invoice" title="Poista ilmoitus" onClick={()=>deleteNotice(n.id)}><Trash2 size={16}/></button></div><p>{n.body}</p><span>{n.author_name||"Hayes Auto"} · {dateFi(n.created_at)}</span></div>):<Empty text="Ilmoituksia ei ole vielä julkaistu."/>}</div></section>}\n      {page==="applications"&&(profile?.role==="admin" || profile?.role==="toimitusjohtaja")&&<section className="panel"><PanelTitle icon={Users} title="Käyttöoikeushakemukset"/>{applications.length?applications.map(a=><div className="application-row" key={a.id}><div className="applicant"><div className="avatar">{(a.profiles?.discord_name||"U").slice(0,1)}</div><div><b>{a.profiles?.discord_name||"Discord-käyttäjä"}</b><span>{dateFi(a.created_at)} · {a.status==="pending"?"Odottaa":a.status==="approved"?"Hyväksytty":"Hylätty"}</span><p>{a.message}</p></div></div>{a.status==="pending"&&<div className="decision"><button className="approve" onClick={()=>decideApplication(a.id,a.user_id,"approved")}><Check size={15}/> Hyväksy</button><button className="reject" onClick={()=>decideApplication(a.id,a.user_id,"rejected")}><XCircle size={15}/> Hylkää</button></div>}</div>):<Empty text="Hakemuksia ei ole vielä tullut."/>}</section>}
+      {page==="employees"&&isAdmin&&<section className="panel"><PanelTitle icon={Users} title="Työntekijät"/><p className="muted">Hallinnoi hyväksyttyjen työntekijöiden rooleja.</p>{employees.filter(e=>["employee","admin","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(e.role)).map(e=><div className="employee-row" key={e.id}><div><b>{e.discord_name||"Discord-käyttäjä"}</b><span>{e.character_name||"Pelihahmoa ei asetettu"}</span></div><select value={e.role} disabled={e.role==="admin"||e.role==="toimitusjohtaja"} onChange={ev=>updateEmployeeRole(e.id,ev.target.value)}><option value="harjoittelija">Harjoittelija</option><option value="mekaanikko">Mekaanikko</option><option value="kokenut">Kokenut</option><option value="vara_toimitusjohtaja">Vara-toimitusjohtaja</option><option value="toimitusjohtaja">Toimitusjohtaja</option></select></div>)}</section>}
+      {page==="notices"&&isAdmin&&<section className="panel"><PanelTitle icon={Bell} title="Ilmoitusten hallinta"/><form className="form notice-form" onSubmit={createNotice}><label>Ilmoituksen otsikko<input required value={noticeTitle} onChange={e=>setNoticeTitle(e.target.value)} placeholder="Esim. Henkilöstöpalaveri"/></label><label>Ilmoituksen sisältö<textarea required rows="4" value={noticeBody} onChange={e=>setNoticeBody(e.target.value)} placeholder="Kirjoita työntekijöille näkyvä ilmoitus…"/></label><button className="primary"><Plus size={16}/> Julkaise ilmoitus</button></form><div className="notice-admin-list"><h3>Julkaistut ilmoitukset</h3>{notices.length?notices.map(n=><div className="notice-card" key={n.id}><div className="notice-head"><b>{n.title}</b><button className="icon-btn delete-invoice" title="Poista ilmoitus" onClick={()=>deleteNotice(n.id)}><Trash2 size={16}/></button></div><p>{n.body}</p><span>{n.author_name||"Hayes Auto"} · {dateFi(n.created_at)}</span></div>):<Empty text="Ilmoituksia ei ole vielä julkaistu."/>}</div></section>}
+      {page==="applications"&&(profile?.role==="admin" || profile?.role==="toimitusjohtaja")&&<section className="panel"><PanelTitle icon={Users} title="Käyttöoikeushakemukset"/>{applications.length?applications.map(a=><div className="application-row" key={a.id}><div className="applicant"><div className="avatar">{(a.profiles?.discord_name||"U").slice(0,1)}</div><div><b>{a.profiles?.discord_name||"Discord-käyttäjä"}</b><span>{dateFi(a.created_at)} · {a.status==="pending"?"Odottaa":a.status==="approved"?"Hyväksytty":"Hylätty"}</span><p>{a.message}</p></div></div>{a.status==="pending"&&<div className="decision"><button className="approve" onClick={()=>decideApplication(a.id,a.user_id,"approved")}><Check size={15}/> Hyväksy</button><button className="reject" onClick={()=>decideApplication(a.id,a.user_id,"rejected")}><XCircle size={15}/> Hylkää</button></div>}</div>):<Empty text="Hakemuksia ei ole vielä tullut."/>}</section>}
       </>
       }
       <footer>HAYES AUTO <span>·</span> Laskutusjärjestelmä</footer>
