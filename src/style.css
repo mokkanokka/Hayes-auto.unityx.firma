@@ -403,3 +403,34 @@ body{background:#050607}
   .employee-layout .sidebar:hover~.main,.employee-layout .sidebar:focus-within~.main{width:calc(100% - 244px)}
 }
 @media(max-width:700px){.employee-layout .sidebar{width:245px}}
+
+
+/* Hayes Auto personalization, global search and light theme */
+.global-search-modal{max-width:620px}
+.global-search-modal .searchbox{margin:8px 0 15px}
+.global-search-results{display:grid;gap:7px;max-height:52vh;overflow:auto}
+.global-search-results>button{display:grid;gap:4px;text-align:left;padding:12px;background:#101720;border:1px solid #293849;border-radius:5px;color:#eaf2fc;cursor:pointer}
+.global-search-results>button:hover{border-color:#398bff;background:#142236}
+.global-search-results small{font-size:10px;color:#80baff;text-transform:uppercase;letter-spacing:.06em}
+.global-search-results b{font-size:13px}
+.global-search-results span{font-size:11px;color:#91a1b3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-move{display:inline-flex;gap:4px}
+.dash-move button{border:1px solid #354253;background:#151d27;color:#dce9f8;border-radius:4px;padding:3px 7px;cursor:pointer}
+.theme-light{background:#edf1f6;color:#172333}
+.theme-light .main{background:#edf1f6}
+.theme-light .topbar{background:#f8fafc;border-color:#d6dee8;color:#172333}
+.theme-light .topbar h2,.theme-light .panel-title h3,.theme-light .welcome h1{color:#172333}
+.theme-light .panel,.theme-light .welcome,.theme-light .stat{background:#fff;border-color:#d5deea;color:#172333;box-shadow:0 4px 16px #26364a0c}
+.theme-light .panel p,.theme-light .muted,.theme-light .admin-overview-values span,.theme-light .activity-row span{color:#64748b}
+.theme-light .sidebar{background:#f8fafc;border-color:#d5deea}
+.theme-light .brand b,.theme-light .nav-item{color:#243247}
+.theme-light .nav-item.active{background:#e2edfb;color:#15549b}
+.theme-light .admin-overview-values>div,.theme-light .activity-row,.theme-light .employee-activity-row{border-color:#e1e7ef}
+.theme-light .notice-card,.theme-light .homepage-notice,.theme-light .stats-insight,.theme-light .revenue-compare>div,.theme-light .profit-grid>div{background:#f4f7fb;border-color:#d8e1ec;color:#334155}
+.theme-light .notice-card b,.theme-light .homepage-notice b,.theme-light .profit-grid strong,.theme-light .revenue-compare strong{color:#172333}
+.theme-light .modal{background:#fff;color:#172333}
+.theme-light input,.theme-light textarea,.theme-light select{background:#f8fafc;color:#172333;border-color:#cbd5e1}
+.theme-light .invoice-row,.theme-light .employee-row{border-color:#e1e7ef}
+.theme-light .invoice-detail b,.theme-light .employee-row b{color:#172333}
+.theme-light .invoice-detail span,.theme-light .employee-row span{color:#64748b}
+@media(max-width:700px){.global-search-modal{width:calc(100vw - 28px);padding:16px}}
