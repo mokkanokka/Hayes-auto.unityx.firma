@@ -92,3 +92,25 @@ body{background:#050607}
 .weekly-target-track{background:#252a30}
 .weekly-target-fill{background:linear-gradient(90deg,#626a73,#a0a7af)}
 .weekly-target-amount b{color:#e1e4e8}
+
+
+/* Subtle Hayes blue accents — keep all page backgrounds neutral */
+:root{--hayes-blue:#398bff;--hayes-blue-soft:#70b7ff;--hayes-blue-line:#28558a}
+.brand span,footer span{color:var(--hayes-blue-soft)}
+.nav-item.active{box-shadow:inset 2px 0 var(--hayes-blue)}
+.nav-item:hover{color:#c7e2ff}
+.text-action,.link,.inline-link{color:var(--hayes-blue-soft)}
+.primary{border:1px solid #326db0}
+.primary:hover{border-color:#65aaff}
+.secondary:hover,.icon-btn:hover{border-color:#326db0}
+.form input:focus,.form textarea:focus,.form select:focus{border-color:var(--hayes-blue);box-shadow:0 0 0 3px #398bff20}
+.panel-title h3 svg,.stat-top svg{color:#65aaff}
+.invoice-row:hover{border-color:#28558a}
+.invoice-row>strong{color:#8fc5ff}
+.weekly-target-heading strong{color:#75baff}
+.weekly-target-fill{background:linear-gradient(90deg,#2469b8,#58aaff)}
+.admin-layout .nav-item.active{box-shadow:inset 2px 0 #398bff}
+.admin-shortcut:hover{border-color:#326db0}
+.admin-shortcut>svg,.admin-stat small{color:#70b7ff}
+.status-box{border-color:#28558a}
+.toast{border-color:#28558a}
