@@ -25,3 +25,12 @@
 .admin-shortcut small{font-size:11px;color:#8fa1b8;margin-top:5px}
 @media(max-width:1000px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.admin-shortcuts{grid-template-columns:1fr}.admin-stats{gap:8px}.admin-stat{padding:12px}.admin-stat strong{font-size:23px}}
+
+.weekly-target-card{background:#0d1521;border:1px solid #29415e;border-radius:10px;padding:14px 16px;margin:0 0 16px}
+.weekly-target-heading{display:flex;align-items:center;justify-content:space-between;color:#9eafc5;font-size:11px;font-weight:700}
+.weekly-target-heading strong{font-size:20px;color:#75b7ff;letter-spacing:-.4px}
+.weekly-target-track{height:8px;background:#1c2b3e;border-radius:20px;overflow:hidden;margin:10px 0}
+.weekly-target-fill{height:100%;background:linear-gradient(90deg,#2879d8,#58b4ff);border-radius:20px;transition:width .25s ease}
+.weekly-target-amount{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.weekly-target-amount b{font-size:15px;color:#edf5ff}
+.weekly-target-amount span{font-size:10px;color:#8496ad}
