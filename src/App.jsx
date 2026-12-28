@@ -277,11 +277,18 @@ function App() {
     setNotices(prev=>prev.filter(x=>x.id!==id)); await logActivity("Ilmoitus poistettu",removed?.title||"Ilmoitus"); setNotice("Ilmoitus poistettu.");
   }
 
+  const roleNames = {pending:"Ei roolia",employee:"Työntekijä",harjoittelija:"Harjoittelija",mekaanikko:"Mekaanikko",kokenut:"Kokenut",vara_toimitusjohtaja:"Vara-toimitusjohtaja",toimitusjohtaja:"Toimitusjohtaja",admin:"Ylläpitäjä"};
+
   async function updateEmployeeRole(id, role) {
+    const employee=employees.find(x=>x.id===id);
+    if(!employee) return;
+    const previousRole=employee.role||"pending";
+    if(previousRole===role) return;
     const {error} = await supabase.from("profiles").update({role}).eq("id",id);
     if (error) return setNotice(error.message);
-    const employee=employees.find(x=>x.id===id);
-    setEmployees(prev=>prev.map(x=>x.id===id?{...x,role}:x)); await logActivity("Työntekijän rooli vaihdettu",`${employee?.discord_name||employee?.character_name||"Työntekijä"} → ${role}`); setNotice("Työntekijän rooli päivitetty.");
+    setEmployees(prev=>prev.map(x=>x.id===id?{...x,role}:x));
+    const logged=await logActivity("Työntekijän rooli vaihdettu",`${employee.discord_name||employee.character_name||"Työntekijä"} · ${roleNames[previousRole]||previousRole} → ${roleNames[role]||role}`);
+    if(logged) setNotice("Työntekijän rooli päivitetty.");
   }
 
   async function kickEmployee(id) {
@@ -289,12 +296,13 @@ function App() {
     if(!employee) return;
     if(id==="0f11ae56-bc1f-4607-9ac5-a1072ccd71db") return setNotice("Pääkäyttäjää ei voi poistaa työntekijöistä.");
     const name=employee.discord_name||employee.character_name||"Työntekijä";
+    const previousRole=employee.role||"pending";
     if(!window.confirm(`Potkitaanko ${name} työntekijöistä? Hän menettää käyttöoikeuden ja joutuu lähettämään uuden hakemuksen.`)) return;
     const {error}=await supabase.from("profiles").update({role:"pending",application_status:"rejected"}).eq("id",id);
     if(error) return setNotice("Työntekijän poistaminen epäonnistui: "+error.message);
     setEmployees(prev=>prev.map(x=>x.id===id?{...x,role:"pending",application_status:"rejected"}:x));
-    await logActivity("Työntekijä potkittu",name+" · Käyttöoikeus poistettu, uusi hakemus vaaditaan.");
-    setNotice("Työntekijä poistettu. Hän voi hakea käyttöoikeutta uudelleen.");
+    const logged=await logActivity("Työntekijä potkittu",`${name} · ${roleNames[previousRole]||previousRole} → Ei roolia · Käyttöoikeus poistettu, uusi hakemus vaaditaan.`);
+    if(logged) setNotice("Työntekijä poistettu. Hän voi hakea käyttöoikeutta uudelleen.");
   }
 
   async function saveCommissions() {
