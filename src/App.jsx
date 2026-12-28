@@ -391,7 +391,8 @@ function App() {
         const taxTotal=periodTotal*0.35;
         const netTotal=periodTotal-taxTotal;
         const payrollTotal=periodInvoices.reduce((sum,x)=>{
-          const role=roleByUser.get(x.created_by)||"mekaanikko";
+          const storedRole=roleByUser.get(x.created_by)||"mekaanikko";
+          const role=storedRole==="admin"?"toimitusjohtaja":storedRole;
           const rate=Number(x.commission_rate??commissions[role]??({harjoittelija:25,mekaanikko:30,kokenut:35,vara_toimitusjohtaja:40,toimitusjohtaja:50}[role]??30));
           return sum+invoiceNet(x)*rate/100;
         },0);
