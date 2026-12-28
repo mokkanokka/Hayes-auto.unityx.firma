@@ -19,4 +19,38 @@ with check (
   and reviewed_at is null
 );
 
+
+-- Allow the Hayes administrators and the designated superadmin to see and review every application.
+drop policy if exists "applications_admin_read_all" on public.applications;
+create policy "applications_admin_read_all"
+on public.applications for select to authenticated
+using (
+  auth.uid() = '0f11ae56-bc1f-4607-9ac5-a1072ccd71db'::uuid
+  or exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid()
+      and p.role in ('admin','toimitusjohtaja')
+  )
+);
+
+drop policy if exists "applications_admin_update_all" on public.applications;
+create policy "applications_admin_update_all"
+on public.applications for update to authenticated
+using (
+  auth.uid() = '0f11ae56-bc1f-4607-9ac5-a1072ccd71db'::uuid
+  or exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid()
+      and p.role in ('admin','toimitusjohtaja')
+  )
+)
+with check (
+  auth.uid() = '0f11ae56-bc1f-4607-9ac5-a1072ccd71db'::uuid
+  or exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid()
+      and p.role in ('admin','toimitusjohtaja')
+  )
+);
+
 notify pgrst, 'reload schema';
