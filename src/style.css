@@ -352,3 +352,35 @@ body{background:#050607}
 .records-grid strong{font-size:19px;color:#8fc4ff;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .records-grid small{font-size:10px;color:#aab8c9;line-height:1.5}
 @media(max-width:650px){.records-grid{grid-template-columns:1fr}.employee-activity-row{align-items:flex-start}.hourly-chart{min-width:520px}}
+
+
+/* Executive sidebar collapses to an icon rail until hovered */
+@media(min-width:701px){
+  .admin-layout .sidebar{width:68px;padding:18px 10px;overflow:hidden;transition:width .22s ease,padding .22s ease;white-space:nowrap}
+  .admin-layout .sidebar:hover,.admin-layout .sidebar:focus-within{width:244px;padding:22px 15px}
+  .admin-layout .sidebar:not(:hover):not(:focus-within) .brand>div:last-child,
+  .admin-layout .sidebar:not(:hover):not(:focus-within) .nav-label,
+  .admin-layout .sidebar:not(:hover):not(:focus-within) .user-info,
+  .admin-layout .sidebar:not(:hover):not(:focus-within) .user-mini>.icon-btn{display:none}
+  .admin-layout .sidebar:not(:hover):not(:focus-within) .brand{justify-content:center;padding:3px 0 30px}
+  .admin-layout .sidebar:not(:hover):not(:focus-within) .nav-item{justify-content:center;padding:12px 8px;gap:0;font-size:0}
+  .admin-layout .sidebar:not(:hover):not(:focus-within) .nav-item svg{width:19px;height:19px;flex-shrink:0}
+  .admin-layout .sidebar:not(:hover):not(:focus-within) .nav-item i{display:none}
+  .admin-layout .sidebar:not(:hover):not(:focus-within) .user-mini{justify-content:center}
+  .admin-layout .main{width:calc(100% - 68px);flex:1;min-width:0}
+  .admin-layout .sidebar:hover~.main,.admin-layout .sidebar:focus-within~.main{width:calc(100% - 244px)}
+}
+.admin-overview-row{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:15px 0}
+.admin-overview-panel{min-width:0}
+.admin-overview-values{display:grid;gap:12px}
+.admin-overview-values>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #252d37}
+.admin-overview-values span{font-size:11px;color:#91a1b3}
+.admin-overview-values b{font-size:13px;color:#e8f2ff;text-align:right}
+.activity-row{padding:10px 0;border-top:1px solid #252d37;display:grid;gap:4px}
+.activity-row b{font-size:12px;color:#e6edf7}
+.activity-row span,.activity-row small{font-size:10px;color:#91a1b3;line-height:1.5}
+.activity-row small{color:#bac6d5}
+.activity-intro{font-size:11px;margin:-5px 0 14px}
+.activity-full-row>div{display:grid;gap:5px}
+@media(max-width:850px){.admin-overview-row{grid-template-columns:1fr}}
+@media(max-width:700px){.admin-layout .sidebar{width:245px}.admin-overview-row{grid-template-columns:1fr}}
