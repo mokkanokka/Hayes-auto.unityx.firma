@@ -20,6 +20,7 @@ function App() {
   const [applications, setApplications] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [notices, setNotices] = useState([]);
+  const [activityLogs, setActivityLogs] = useState([]);
   const [viewMode, setViewMode] = useState("employee");
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
@@ -140,6 +141,10 @@ function App() {
     setProfile(p || null);
     setInvoices(allInvoices);
     setNotices(n || []);
+    if (p?.role === "admin" || p?.role === "toimitusjohtaja" || uid === "0f11ae56-bc1f-4607-9ac5-a1072ccd71db") {
+      const {data:logs} = await supabase.from("activity_logs").select("*").order("created_at",{ascending:false}).limit(150);
+      setActivityLogs(logs || []);
+    }
     if (catalogError) setNotice("Hinnaston lataus epäonnistui. Suorita ensin hinnaston SQL-migraatio: "+catalogError.message);
     setServiceCatalog(catalog || []);
     if (commissionError) setNotice("Provisioiden lataus epäonnistui: "+commissionError.message);
@@ -208,15 +213,24 @@ function App() {
       character_name:profile.character_name, vehicle:form.vehicle.trim(), work:workDescription, amount
     });
     if (error) return setNotice(error.message);
+    await logActivity("Laskutus lisätty",`${workDescription} · ${money(amount)}`);
     setShowInvoice(false); setForm({character_name:"",vehicle:"",work:"",amount:""}); setServiceQuantities({});
     setNotice("Laskutus kirjattu."); loadData();
+  }
+
+  async function logActivity(action, details) {
+    const entry={user_id:session.user.id,actor_name:displayName,action,details:String(details||"").slice(0,500)};
+    const {data,error}=await supabase.from("activity_logs").insert(entry).select().single();
+    if(!error&&data)setActivityLogs(prev=>[data,...prev].slice(0,150));
   }
 
   async function deleteInvoice(id) {
     if (!window.confirm("Haluatko varmasti poistaa tämän laskun?")) return;
     const {error} = await supabase.from("invoices").delete().eq("id",id);
     if (error) return setNotice(error.message);
+    const removed=invoices.find(x=>x.id===id);
     setInvoices(prev=>prev.filter(x=>x.id!==id));
+    await logActivity("Lasku poistettu",removed?`${removed.employee_name} · ${money(removed.amount)}`:"Lasku");
     setNotice("Lasku poistettu.");
   }
 
@@ -226,6 +240,7 @@ function App() {
     const {error} = await supabase.from("notices").insert({title:noticeTitle.trim(), body:noticeBody.trim(), created_by:session.user.id, author_name:displayName});
     if (error) return setNotice("Ilmoituksen julkaisu epäonnistui: "+error.message);
     setNotices(prev=>[{id:crypto.randomUUID(),title:noticeTitle.trim(),body:noticeBody.trim(),created_at:new Date().toISOString(),author_name:displayName},...prev]);
+    await logActivity("Ilmoitus julkaistu",noticeTitle.trim());
     setNoticeTitle(""); setNoticeBody(""); setNotice("Ilmoitus julkaistu etusivulle.");
   }
 
@@ -233,20 +248,22 @@ function App() {
     if (!window.confirm("Poistetaanko ilmoitus?")) return;
     const {error} = await supabase.from("notices").delete().eq("id",id);
     if (error) return setNotice(error.message);
-    setNotices(prev=>prev.filter(x=>x.id!==id)); setNotice("Ilmoitus poistettu.");
+    const removed=notices.find(x=>x.id===id);
+    setNotices(prev=>prev.filter(x=>x.id!==id)); await logActivity("Ilmoitus poistettu",removed?.title||"Ilmoitus"); setNotice("Ilmoitus poistettu.");
   }
 
   async function updateEmployeeRole(id, role) {
     const {error} = await supabase.from("profiles").update({role}).eq("id",id);
     if (error) return setNotice(error.message);
-    setEmployees(prev=>prev.map(x=>x.id===id?{...x,role}:x)); setNotice("Työntekijän rooli päivitetty.");
+    const employee=employees.find(x=>x.id===id);
+    setEmployees(prev=>prev.map(x=>x.id===id?{...x,role}:x)); await logActivity("Työntekijän rooli vaihdettu",`${employee?.discord_name||employee?.character_name||"Työntekijä"} → ${role}`); setNotice("Työntekijän rooli päivitetty.");
   }
 
   async function saveCommissions() {
     const rows = Object.entries(commissions).map(([role_key,percentage])=>({role_key,percentage:Number(percentage)}));
     const {error} = await supabase.from("commission_settings").upsert(rows,{onConflict:"role_key"});
     if (error) return setNotice(error.message);
-    setNotice("Provisioprosentit tallennettu.");
+    await logActivity("Provisiot päivitetty","Roolien provisioprosentteja muutettu."); setNotice("Provisioprosentit tallennettu.");
   }
 
   async function addCatalogService(e) {
@@ -255,7 +272,7 @@ function App() {
     if(!name||!Number.isFinite(price)||price<0) return setNotice("Anna palvelulle nimi ja kelvollinen hinta.");
     const {data,error}=await supabase.from("service_catalog").insert({name,price,sort_order:serviceCatalog.length}).select().single();
     if(error) return setNotice("Palvelun lisääminen epäonnistui: "+error.message);
-    setServiceCatalog(prev=>[...prev,data].sort((a,b)=>a.sort_order-b.sort_order)); setNewServiceName(""); setNewServicePrice(""); setNotice("Palvelu lisätty hinnastoon.");
+    setServiceCatalog(prev=>[...prev,data].sort((a,b)=>a.sort_order-b.sort_order)); await logActivity("Palvelu lisätty",`${name} · ${money(price)}`); setNewServiceName(""); setNewServicePrice(""); setNotice("Palvelu lisätty hinnastoon.");
   }
 
   async function updateCatalogService(id, changes) {
@@ -263,14 +280,14 @@ function App() {
     if(!name||!Number.isFinite(price)||price<0) return setNotice("Tarkista palvelun nimi ja hinta.");
     const {data,error}=await supabase.from("service_catalog").update({name,price}).eq("id",id).select().single();
     if(error) return setNotice("Hinnan tallennus epäonnistui: "+error.message);
-    setServiceCatalog(prev=>prev.map(x=>x.id===id?data:x)); setNotice("Hinnasto päivitetty.");
+    setServiceCatalog(prev=>prev.map(x=>x.id===id?data:x)); await logActivity("Hinnastoa muokattu",`${name} · ${money(price)}`); setNotice("Hinnasto päivitetty.");
   }
 
   async function deactivateCatalogService(id) {
     if(!window.confirm("Poistetaanko palvelu hinnastosta ja uusista laskutuksista?")) return;
     const {error}=await supabase.from("service_catalog").update({active:false}).eq("id",id);
     if(error) return setNotice("Palvelun poistaminen epäonnistui: "+error.message);
-    setServiceCatalog(prev=>prev.filter(x=>x.id!==id)); setNotice("Palvelu poistettu hinnastosta.");
+    const removed=serviceCatalog.find(x=>x.id===id); setServiceCatalog(prev=>prev.filter(x=>x.id!==id)); await logActivity("Palvelu poistettu",removed?.name||"Palvelu"); setNotice("Palvelu poistettu hinnastosta.");
   }
 
   async function saveWeeklyTargets() {
@@ -278,7 +295,7 @@ function App() {
     if (rows.some(x=>!Number.isFinite(x.minimum_amount)||x.minimum_amount<0)) return setNotice("Tarkista viikkorajojen summat.");
     const {error} = await supabase.from("weekly_target_settings").upsert(rows,{onConflict:"role_key"});
     if (error) return setNotice("Viikkorajojen tallennus epäonnistui: "+error.message);
-    setNotice("Viikkolaskutuksen minimirajat tallennettu.");
+    await logActivity("Viikkorajat päivitetty","Työntekijöiden viikkolaskutuksen minimirajoja muutettu."); setNotice("Viikkolaskutuksen minimirajat tallennettu.");
   }
 
   async function decideApplication(id, userId, status) {
@@ -290,6 +307,8 @@ function App() {
     } else {
       await supabase.from("profiles").update({application_status:"rejected"}).eq("id",userId);
     }
+    const applicant=employees.find(x=>x.id===userId);
+    await logActivity(status==="approved"?"Hakemus hyväksytty":"Hakemus hylätty",applicant?.discord_name||applicant?.character_name||"Hakemus");
     setNotice(status === "approved" ? "Hakemus hyväksytty." : "Hakemus hylätty.");
     loadData();
   }
@@ -319,7 +338,7 @@ function App() {
   const approved = isSuperAdmin || ["admin","employee","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(profile?.role);
   const isAdmin = isSuperAdmin || profile?.role==="admin" || profile?.role==="toimitusjohtaja";
   const nav = viewMode==="admin" && isAdmin ? [
-    ["home","Hallinnan etusivu",Home],["prices","Hinnasto",CircleDollarSign],["statistics","Statistiikat",ChartNoAxesCombined],["applications","Hakemukset",ClipboardList],["employees","Työntekijät",Users],["commissions","Provisiot",Settings],["weekly-targets","Viikkorajat",ChartNoAxesCombined],["notices","Ilmoitukset",Bell]
+    ["home","Hallinnan etusivu",Home],["prices","Hinnasto",CircleDollarSign],["statistics","Statistiikat",ChartNoAxesCombined],["applications","Hakemukset",ClipboardList],["employees","Työntekijät",Users],["commissions","Provisiot",Settings],["weekly-targets","Viikkorajat",ChartNoAxesCombined],["notices","Ilmoitukset",Bell],["activity","Toimintaloki",Activity]
   ] : [
     ["home","Etusivu",Home],["invoices","Laskutukset",FileText],["prices","Hinnasto",CircleDollarSign],...(!approved?[["apply","Käyttöoikeushakemus",ClipboardList]]:[]),["profile","Oma profiili",UserRound]
   ];
@@ -518,8 +537,9 @@ function App() {
         </section>;
       })()}
       {page==="prices"&&<section className="panel narrow"><PanelTitle icon={CircleDollarSign} title="Hinnasto"/><p className="muted">Hayes Auton palveluiden hinnat.</p><div className="price-list">{serviceCatalog.map(item=><div className="price-row" key={item.id}><b>{item.name}</b><strong>{money(item.price)}</strong></div>)}</div>{viewMode==="admin"&&isAdmin&&<div className="catalog-admin"><h3>Hinnaston hallinta</h3><p className="muted">Muuta palveluiden nimiä ja hintoja tai lisää uusia palveluita. Muutokset näkyvät heti työntekijöiden hinnastossa ja uusissa laskutuksissa.</p>{serviceCatalog.map(item=><div className="catalog-edit-row" key={item.id}><input aria-label="Palvelun nimi" value={item.name} onChange={e=>setServiceCatalog(prev=>prev.map(x=>x.id===item.id?{...x,name:e.target.value}:x))}/><input aria-label="Hinta euroina" type="number" min="0" step="1" value={item.price} onChange={e=>setServiceCatalog(prev=>prev.map(x=>x.id===item.id?{...x,price:e.target.value}:x))}/><button className="secondary compact" onClick={()=>updateCatalogService(item.id,item)}>Tallenna</button><button className="icon-btn" title="Poista hinnastosta" onClick={()=>deactivateCatalogService(item.id)}><Trash2 size={15}/></button></div>)}<form className="catalog-add form" onSubmit={addCatalogService}><label>Uuden palvelun nimi<input required value={newServiceName} onChange={e=>setNewServiceName(e.target.value)} placeholder="Palvelun nimi"/></label><label>Hinta (€)<input required type="number" min="0" step="1" value={newServicePrice} onChange={e=>setNewServicePrice(e.target.value)} placeholder="Esim. 10000"/></label><button className="primary"><Plus size={16}/> Lisää hinnastoon</button></form></div>}</section>}
-       {page==="home"&&viewMode==="admin"&&isAdmin&&<><section className="welcome panel admin-welcome"><div className="welcome-top"><div className="welcome-icon"><ShieldCheck/></div><div><h1>Hallintakeskus</h1><p>Hayes Auton henkilöstö, hakemukset ja asetukset yhdessä paikassa.</p></div></div><div className="admin-stats"><button className="admin-stat" onClick={()=>setPage("applications")}><span>Avoimet hakemukset</span><strong>{applications.filter(a=>a.status==="pending").length}</strong><small>Katso hakemukset</small></button><button className="admin-stat" onClick={()=>setPage("employees")}><span>Työntekijät</span><strong>{employees.filter(e=>["employee","admin","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(e.role)).length}</strong><small>Hallitse henkilöstöä</small></button><button className="admin-stat" onClick={()=>setPage("notices")}><span>Ilmoituksia</span><strong>{notices.length}</strong><small>Hallinnoi ilmoituksia</small></button></div></section><div className="admin-shortcuts"><button className="admin-shortcut" onClick={()=>setPage("applications")}><ClipboardList/><span><b>Hakemukset</b><small>Hyväksy tai hylkää käyttöoikeushakemuksia.</small></span></button><button className="admin-shortcut" onClick={()=>setPage("employees")}><Users/><span><b>Työntekijät</b><small>Katso henkilöstö ja vaihda rooleja.</small></span></button><button className="admin-shortcut" onClick={()=>setPage("commissions")}><Settings/><span><b>Provisiot</b><small>Muokkaa roolikohtaisia prosentteja.</small></span></button><button className="admin-shortcut" onClick={()=>setPage("notices")}><Bell/><span><b>Ilmoitukset</b><small>Julkaise tiedotteita työntekijöille.</small></span></button></div></>}
+       {page==="home"&&viewMode==="admin"&&isAdmin&&<><section className="welcome panel admin-welcome"><div className="welcome-top"><div className="welcome-icon"><ShieldCheck/></div><div><h1>Hallintakeskus</h1><p>Hayes Auton henkilöstö, hakemukset ja asetukset yhdessä paikassa.</p></div></div><div className="admin-stats"><button className="admin-stat" onClick={()=>setPage("applications")}><span>Avoimet hakemukset</span><strong>{applications.filter(a=>a.status==="pending").length}</strong><small>Katso hakemukset</small></button><button className="admin-stat" onClick={()=>setPage("employees")}><span>Työntekijät</span><strong>{employees.filter(e=>["employee","admin","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(e.role)).length}</strong><small>Hallitse henkilöstöä</small></button><button className="admin-stat" onClick={()=>setPage("notices")}><span>Ilmoituksia</span><strong>{notices.length}</strong><small>Hallinnoi ilmoituksia</small></button><button className="admin-stat" onClick={()=>setPage("activity")}><span>Toimintatapahtumat</span><strong>{activityLogs.length}</strong><small>Avaa toimintaloki</small></button></div></section><div className="admin-overview-row"><section className="panel admin-overview-panel"><PanelTitle icon={CircleDollarSign} title="Yrityksen tilanne"/><div className="admin-overview-values"><div><span>Tämän viikon laskutus</span><b>{money(week.reduce((sum,x)=>sum+Number(x.amount||0),0))}</b></div><div><span>Verot 35 %</span><b>{money(week.reduce((sum,x)=>sum+Number(x.amount||0)*.35,0))}</b></div><div><span>Viimeisin laskutus</span><b>{invoices[0]?dateFi(invoices[0].created_at):"Ei laskutuksia"}</b></div></div></section><section className="panel admin-overview-panel"><PanelTitle icon={Activity} title="Viimeisimmät tapahtumat" action="Koko loki" onAction={()=>setPage("activity")}/>{activityLogs.length?activityLogs.slice(0,4).map(log=><div className="activity-row" key={log.id}><b>{log.action}</b><span>{log.actor_name} · {dateFi(log.created_at)}</span><small>{log.details}</small></div>):<Empty text="Toimintaloki alkaa kerätä tapahtumia tästä eteenpäin."/ >}</section></div><div className="admin-shortcuts"><button className="admin-shortcut" onClick={()=>setPage("applications")}><ClipboardList/><span><b>Hakemukset</b><small>Hyväksy tai hylkää käyttöoikeushakemuksia.</small></span></button><button className="admin-shortcut" onClick={()=>setPage("employees")}><Users/><span><b>Työntekijät</b><small>Katso henkilöstö ja vaihda rooleja.</small></span></button><button className="admin-shortcut" onClick={()=>setPage("commissions")}><Settings/><span><b>Provisiot</b><small>Muokkaa roolikohtaisia prosentteja.</small></span></button><button className="admin-shortcut" onClick={()=>setPage("notices")}><Bell/><span><b>Ilmoitukset</b><small>Julkaise tiedotteita työntekijöille.</small></span></button></div></>}
       {page==="home"&&viewMode!=="admin"&&<><section className="welcome panel"><div className="welcome-top"><div className="welcome-icon"><CarFront/></div><div><h1>Tervetuloa, {displayName}!</h1><p>{profile?.role==="admin" || profile?.role==="toimitusjohtaja"?"Hayes Auto · Toimitusjohtaja":profile?.role==="vara_toimitusjohtaja"?"Hayes Auto · Vara-toimitusjohtaja":profile?.role==="kokenut"?"Hayes Auto · Kokenut":profile?.role==="harjoittelija"?"Hayes Auto · Harjoittelija":"Hayes Auto · Mekaanikko"} · {profile?.character_name || "Pelihahmoa ei asetettu"}</p></div></div><div className="stats-grid"><Stat label="Laskutukset" value={money(own.reduce((s,x)=>s+Number(x.amount||0),0))} icon={FileText}/><Stat label="Maksettava palkka" value={money(ownSalaryTotal)} icon={CircleDollarSign}/><Stat label="Omat laskutukset" value={own.length} icon={ClipboardList}/></div><div className="weekly-target-card"><div className="weekly-target-heading"><span>Viikkoraja</span><strong>{weeklyTarget>0?Math.round(weeklyProgress):0} %</strong></div><div className="weekly-target-track"><div className="weekly-target-fill" style={{width:`${Math.min(100,Math.max(0,weeklyProgress))}%`}}/></div><div className="weekly-target-amount"><b>{compactMoney(ownWeekGrossTotal)} / {compactMoney(weeklyTarget)}</b><span>Tämän viikon laskutukset</span></div></div><div className="action-row"><button className="primary" onClick={()=>setShowInvoice(true)}><Plus size={17}/> Kirjaa laskutus</button><button className="secondary" onClick={()=>setPage("profile")}><Settings size={16}/> Oma profiili</button></div></section><div className="content-grid"><section className="panel"><PanelTitle icon={Bell} title="Ilmoitukset"/>{notices.length?notices.slice(0,5).map(n=><div className="notice-card homepage-notice" key={n.id}><b>{n.title}</b><p>{n.body}</p><span>{n.author_name||"Hayes Auto"} · {dateFi(n.created_at)}</span></div>):<Empty text="Ei uusia ilmoituksia."/>}</section><section className="panel"><PanelTitle icon={Activity} title="Viimeisimmät laskutukset" action="Näytä kaikki" onAction={()=>setPage("invoices")}/><InvoiceRows items={own.slice(0,6)} onDelete={deleteInvoice} gross/></section><section className="panel"><PanelTitle icon={ChartNoAxesCombined} title="Viikon laskuttajat"/>{ranking.length?ranking.slice(0,8).map((r,i)=><div className="rank-row" key={r.name+i}><b className="rank-number">#{i+1}</b><div className="rank-avatar">{r.name.slice(0,1)}</div><div className="rank-name"><b>{r.name}</b><span>{r.count} laskua</span></div><strong>{money(r.total)}</strong></div>):<Empty text="Tällä viikolla ei ole vielä laskutuksia."/ >}</section></div></>}
+      {page==="activity"&&isAdmin&&<section className="panel"><PanelTitle icon={Activity} title="Toimintaloki"/><p className="muted activity-intro">Johdon näkymä yrityksen tärkeisiin muutoksiin ja tapahtumiin.</p>{activityLogs.length?activityLogs.map(log=><div className="activity-row activity-full-row" key={log.id}><div><b>{log.action}</b><span>{log.actor_name} · {new Date(log.created_at).toLocaleString("fi-FI")}</span><small>{log.details}</small></div></div>):<Empty text="Toimintaloki on vielä tyhjä."/ >}</section>}
       {page==="invoices"&&<section className="panel"><PanelTitle icon={FileText} title="Laskutushistoria" action={<button className="primary compact" onClick={()=>setShowInvoice(true)}><Plus size={15}/> Uusi laskutus</button>}/><div className="searchbox"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Hae hahmolla, työntekijällä, ajoneuvolla tai työllä…"/></div><InvoiceRows items={own.filter(x => [x.character_name,x.employee_name,x.vehicle,x.work].join(" ").toLowerCase().includes(search.toLowerCase()))} onDelete={deleteInvoice} gross/></section>}
       {page==="profile"&&<section className="panel narrow"><PanelTitle icon={UserRound} title="Oma profiili"/><div className="profile-summary"><div className="avatar large">{displayName.slice(0,1).toUpperCase()}</div><div><b>{displayName}</b><span>{session.user.email || "Discord-käyttäjä"}</span></div><BadgeCheck className="verified"/></div><form onSubmit={saveCharacter} className="form"><label>Pelihahmon nimi <em>Pakollinen laskutuksissa</em><input required value={form.character_name || profile?.character_name || ""} onChange={e=>setForm({...form,character_name:e.target.value})} placeholder="Esim. Joonas Hayes"/></label><p className="hint">Tallennat nimen kerran. Se lisätään automaattisesti kaikkiin tekemiisi uusiin laskutuksiin.</p><button className="primary">Tallenna pelihahmon nimi</button></form></section>}
       {page==="apply"&&<section className="panel narrow"><PanelTitle icon={ClipboardList} title="Käyttöoikeushakemus"/>{profile?.application_status==="pending"?<div className="status-box"><Clock3/> Hakemus on käsittelyssä.</div>:profile?.application_status==="approved"?<div className="status-box success"><Check/> Käyttöoikeutesi on hyväksytty.</div>:<form className="form" onSubmit={submitApplication}><p className="muted">Kerro lyhyesti, kuka olet Hayes Autossa ja miksi tarvitset pääsyn laskutusjärjestelmään.</p><label>Hakemuksen viesti<textarea required rows="5" value={applyText} onChange={e=>setApplyText(e.target.value)} placeholder="Kirjoita hakemuksesi tähän…"/></label><button className="primary">Lähetä hakemus</button></form>}</section>}
