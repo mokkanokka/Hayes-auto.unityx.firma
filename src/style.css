@@ -154,3 +154,9 @@ body{background:#050607}
 .homepage-notice b{display:block;font-size:16px;line-height:1.4;color:#f2f7ff;margin-bottom:6px}
 .homepage-notice p{font-size:14px;line-height:1.65;color:#d0dbea;margin:0 0 9px}
 .homepage-notice span{font-size:10px;color:#8fbfff}
+
+/* Shared Hayes Auto service price list */
+.price-list{display:grid;gap:9px;margin-top:18px}
+.price-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 16px;background:linear-gradient(110deg,#101923,#0b1016);border:1px solid #263d56;border-left:3px solid #398bff;border-radius:5px}
+.price-row b{color:#e8eef7;font-size:14px;font-weight:600}
+.price-row strong{color:#80baff;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
