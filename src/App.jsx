@@ -404,7 +404,51 @@ function App() {
           acc[key].gross+=Number(x.amount||0);acc[key].net+=invoiceNet(x);acc[key].count++;
           return acc;
         },{})).sort((a,b)=>b.gross-a.gross);
+
         const rankMax=Math.max(1,...employeeRanking.map(x=>x.gross));
+
+        // Työntekijöiden aktiivisuus valitulla aikavälillä.
+        const activityByEmployee=Object.values(periodInvoices.reduce((acc,x)=>{
+          const key=x.created_by||x.employee_name||"unknown";
+          if(!acc[key])acc[key]={name:x.employee_name||"Tuntematon",count:0,gross:0,last:null,days:new Set()};
+          const d=new Date(x.created_at);
+          acc[key].count++;acc[key].gross+=Number(x.amount||0);
+          acc[key].days.add(d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate());
+          if(!acc[key].last||d>acc[key].last)acc[key].last=d;
+          return acc;
+        },{})).map(x=>({...x,activeDays:x.days.size})).sort((a,b)=>b.count-a.count||b.gross-a.gross);
+
+        // Viikon työntekijä lasketaan kuluvan maanantai-alkuisen viikon laskutuksista.
+        const currentWeekStart=weekStart();
+        const thisWeekInvoices=invoices.filter(x=>new Date(x.created_at)>=currentWeekStart&&new Date(x.created_at)<=now);
+        const weeklyEmployee=Object.values(thisWeekInvoices.reduce((acc,x)=>{
+          const key=x.created_by||x.employee_name||"unknown";
+          if(!acc[key])acc[key]={name:x.employee_name||"Tuntematon",gross:0,count:0};
+          acc[key].gross+=Number(x.amount||0);acc[key].count++;
+          return acc;
+        },{})).sort((a,b)=>b.gross-a.gross)[0];
+
+        // Laskutuksen keskiarvot kellonajan mukaan (paikallinen kellonaika).
+        const hourly=Array.from({length:24},(_,hour)=>({hour,count:0,total:0}));
+        periodInvoices.forEach(x=>{const h=new Date(x.created_at).getHours();hourly[h].count++;hourly[h].total+=Number(x.amount||0);});
+        hourly.forEach(x=>x.average=x.count?x.total/x.count:0);
+        const hourlyMax=Math.max(1,...hourly.map(x=>x.average));
+
+        // Ennätykset lasketaan koko historiasta, eivät valitun jakson mukaan.
+        const recordInvoice=[...invoices].sort((a,b)=>Number(b.amount||0)-Number(a.amount||0))[0];
+        const allDayTotals=Object.values(invoices.reduce((acc,x)=>{
+          const d=new Date(x.created_at),key=d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate();
+          if(!acc[key])acc[key]={date:d,total:0,count:0};
+          acc[key].total+=Number(x.amount||0);acc[key].count++;
+          return acc;
+        },{}));
+        const recordDay=allDayTotals.sort((a,b)=>b.total-a.total)[0];
+        const recordEmployee=Object.values(invoices.reduce((acc,x)=>{
+          const key=x.created_by||x.employee_name||"unknown";
+          if(!acc[key])acc[key]={name:x.employee_name||"Tuntematon",total:0,count:0};
+          acc[key].total+=Number(x.amount||0);acc[key].count++;
+          return acc;
+        },{})).sort((a,b)=>b.total-a.total)[0];
         return <section className="stats-page">
           <div className="stats-periods">{[["7d","7 päivää"],["30d","30 päivää"],["3m","3 kuukautta"],["6m","6 kuukautta"],["all","Koko ajalta"]].map(([key,label])=><button key={key} className={statsPeriod===key?"active":""} onClick={()=>setStatsPeriod(key)}>{label}</button>)}</div>
           <div className="stats-summary">
@@ -412,6 +456,29 @@ function App() {
             <div className="stat"><div className="stat-top"><span>Laskutuksia</span><ClipboardList size={17}/></div><strong>{periodInvoices.length}</strong></div>
             <div className="stat"><div className="stat-top"><span>Laskutuspäiviä</span><Activity size={17}/></div><strong>{daily.filter(x=>x.count>0).length}</strong></div>
           </div>
+
+          <div className="stats-feature-grid">
+            <section className="panel stats-feature weekly-employee-panel"><PanelTitle icon={BadgeCheck} title="Viikon työntekijä"/><p className="muted">Kuluvan viikon suurin laskuttaja.</p>
+              {weeklyEmployee?<><div className="weekly-employee-name">{weeklyEmployee.name}</div><div className="weekly-employee-total">{money(weeklyEmployee.gross)}</div><span className="muted">{weeklyEmployee.count} laskutusta tällä viikolla</span></>:<Empty text="Tällä viikolla ei ole vielä laskutuksia."/>}
+            </section>
+            <section className="panel stats-feature"><PanelTitle icon={Activity} title="Työntekijöiden aktiivisuus"/><p className="muted">Laskutusten määrä, aktiiviset päivät ja viimeisin laskutus valitulla aikavälillä.</p>
+              {activityByEmployee.length?<div className="employee-activity-list">{activityByEmployee.map((person,index)=><div className="employee-activity-row" key={person.name+index}><div><b>{person.name}</b><span>{person.count} laskua · {person.activeDays} aktiivista päivää · viimeksi {dateFi(person.last)}</span></div><strong>{money(person.gross)}</strong></div>)}</div>:<Empty text="Ei työntekijöiden aktiivisuutta tällä aikavälillä."/>}
+            </section>
+          </div>
+
+          <section className="panel stats-feature"><PanelTitle icon={ChartNoAxesCombined} title="Laskutuksen keskiarvot kellonajan mukaan"/><p className="muted">Keskimääräinen laskutussumma jokaisena tuntina. Kellonajat näytetään Suomen paikallisessa ajassa.</p>
+            <div className="hourly-chart-wrap"><div className="hourly-chart">{hourly.map(item=><div className="hourly-bar-column" key={item.hour} title={item.count?String(item.hour).padStart(2,"0")+":00 · Keskiarvo "+money(item.average)+" · "+item.count+" laskua":String(item.hour).padStart(2,"0")+":00 · Ei laskuja"}><div className="hourly-bar-area"><i style={{height:(item.average/hourlyMax*100)+"%"}}/></div><span>{item.hour%3===0?String(item.hour).padStart(2,"0"):""}</span></div>)}</div></div>
+            <div className="hourly-chart-legend"><span>Keskiarvo per lasku</span><b>{money(periodInvoices.length?periodTotal/periodInvoices.length:0)}</b></div>
+          </section>
+
+          <section className="panel stats-feature"><PanelTitle icon={BadgeCheck} title="Ennätykset"/><p className="muted">Hayes Auton kaikkien aikojen ennätykset. Nämä eivät muutu aikavälivalinnasta.</p>
+            <div className="records-grid">
+              <div><span>Suurin yksittäinen lasku</span><strong>{recordInvoice?money(recordInvoice.amount):"—"}</strong><small>{recordInvoice?recordInvoice.employee_name+" · "+dateFi(recordInvoice.created_at):"Ei tietoja"}</small></div>
+              <div><span>Suurin laskutuspäivä</span><strong>{recordDay?money(recordDay.total):"—"}</strong><small>{recordDay?dateFi(recordDay.date)+" · "+recordDay.count+" laskua":"Ei tietoja"}</small></div>
+              <div><span>Eniten laskuttanut työntekijä</span><strong>{recordEmployee?money(recordEmployee.total):"—"}</strong><small>{recordEmployee?recordEmployee.name+" · "+recordEmployee.count+" laskua":"Ei tietoja"}</small></div>
+            </div>
+          </section>
+
           <section className="panel stats-chart-panel"><PanelTitle icon={ChartNoAxesCombined} title="Laskutus päivittäin"/><p className="muted">Vie hiiri käyrän pisteen päälle nähdäksesi päivän ja tarkan laskutussumman. Summat näytetään ennen veroja.</p>
             <div className="stats-chart-wrap"><svg className="stats-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Päivittäinen laskutuskaavio">{gridValues.map((value,i)=>{const y=height-pad-(value/max)*(height-pad*2);return <g key={i}><line x1={pad} y1={y} x2={width-pad} y2={y} stroke="#354253" strokeWidth="1" strokeDasharray={i===0?"0":"4 5"}/><text x={pad-9} y={y+4} textAnchor="end" fill="#9aa8b8" fontSize="12">{axisMoney(value)}</text></g>;})}<line x1={pad} y1={pad} x2={pad} y2={height-pad} stroke="#354253" strokeWidth="1"/><path d={path} fill="none" stroke="#398bff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>{points.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={daily.length>120?2.2:4} fill="#80baff" stroke="#0b1119" strokeWidth="2"><title>{dateFi(p.date)} · {money(p.total)} · {p.count} laskua</title></circle>)}</svg></div>
             <div className="stats-chart-labels"><span>{daily[0]?dateFi(daily[0].date):"—"}</span><span>{daily[daily.length-1]?dateFi(daily[daily.length-1].date):"—"}</span></div>
