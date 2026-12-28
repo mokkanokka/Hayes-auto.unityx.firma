@@ -30,6 +30,7 @@ function App() {
   const [notice, setNotice] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [showLoginSuccess, setShowLoginSuccess] = useState(false);
+  const [pendingLoginSuccess, setPendingLoginSuccess] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState({ character_name:"", vehicle:"", work:"", amount:"" });
@@ -54,7 +55,7 @@ function App() {
 
   useEffect(() => {
     if (!showLoginSuccess) return;
-    const timeout = setTimeout(() => setShowLoginSuccess(false), 2000);
+    const timeout = setTimeout(() => setShowLoginSuccess(false), 4000);
     return () => clearTimeout(timeout);
   }, [showLoginSuccess]);
 
@@ -69,7 +70,7 @@ function App() {
     supabase.auth.getSession().then(({data}) => setSession(data.session));
     const { data: listener } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
-      if (event === "SIGNED_IN") setShowLoginSuccess(true);
+      if (event === "SIGNED_IN") setPendingLoginSuccess(true);
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -104,6 +105,10 @@ function App() {
       setEmployees(e || []);
     }
     setLoading(false);
+    if (pendingLoginSuccess) {
+      setShowLoginSuccess(true);
+      setPendingLoginSuccess(false);
+    }
   }
 
   async function signIn() {
