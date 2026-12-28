@@ -90,6 +90,29 @@ function App() {
 
   useEffect(() => { if (session) loadData(); else { setProfile(null); setInvoices([]); setLoading(false); } }, [session]);
 
+  // Päivitä hakemukset automaattisesti, jotta uudet hakemukset näkyvät hallinnassa ilman sivun uudelleenlatausta.
+  useEffect(() => {
+    const canManageApplications = session && (
+      session.user.id === "0f11ae56-bc1f-4607-9ac5-a1072ccd71db" ||
+      profile?.role === "admin" || profile?.role === "toimitusjohtaja"
+    );
+    if (!canManageApplications) return;
+    const refreshApplications = async () => {
+      const {data, error} = await supabase
+        .from("applications")
+        .select("*, profiles!applications_user_id_fkey(discord_name, character_name)")
+        .order("created_at", {ascending:false});
+      if (error) {
+        setNotice("Hakemusten lataus epäonnistui: " + error.message);
+        return;
+      }
+      setApplications(data || []);
+    };
+    refreshApplications();
+    const timer = setInterval(refreshApplications, 10000);
+    return () => clearInterval(timer);
+  }, [session?.user?.id, profile?.role]);
+
   async function loadData() {
     setLoading(true);
     const uid = session.user.id;
@@ -276,7 +299,7 @@ function App() {
     <aside className={`sidebar ${viewMode==="admin"&&isAdmin?"admin-sidebar":""} ${mobileNav?"open":""}`}>
       <div className="brand"><div className="brand-mark small"><CarFront/></div><div><b>HAYES AUTO</b><span>{viewMode==="admin"&&isAdmin?"HALLINTAKESKUS":"TYÖNTEKIJÄTILA"}</span></div></div>
       <div className="nav-label">{viewMode==="admin"&&isAdmin?"HALLINTO":"TYÖPÖYTÄ"}</div>
-      {nav.map(([id,label,Icon])=><button key={id} className={`nav-item ${page===id?"active":""}`} onClick={()=>{setPage(id);setMobileNav(false)}}><Icon size={17}/>{label}{id==="applications"&&applications.filter(a=>a.status==="pending").length>0&&<i>{applications.filter(a=>a.status==="pending").length}</i>}</button>)}
+      {nav.map(([id,label,Icon])=><button key={id} className={`nav-item ${page===id?"active":""}`} onClick={()=>{setPage(id);setMobileNav(false)}}><Icon size={17}/>{label}{id==="applications"&&applications.filter(a=>a.status==="pending").length>0&&<i title="Käsittelemättömiä hakemuksia">{applications.filter(a=>a.status==="pending").length} uutta</i>}</button>)}
       <div className="sidebar-bottom"><div className="user-mini"><div className="avatar">{displayName.slice(0,1).toUpperCase()}</div><div className="user-info"><b>{displayName}</b><span>{profile?.role==="admin" || profile?.role==="toimitusjohtaja"?"Toimitusjohtaja":profile?.role==="vara_toimitusjohtaja"?"Vara-toimitusjohtaja":profile?.role==="kokenut"?"Kokenut":profile?.role==="harjoittelija"?"Harjoittelija":approved?"Mekaanikko":"Ei hyväksytty"}</span></div><button className="icon-btn" title="Kirjaudu ulos" onClick={signOut}><LogOut size={16}/></button></div></div>
     </aside>
     <main className="main">
@@ -321,7 +344,7 @@ function App() {
       {page==="weekly-targets"&&isAdmin&&<section className="panel narrow"><PanelTitle icon={ChartNoAxesCombined} title="Viikkolaskutuksen minimirajat"/><p className="muted">Aseta jokaiselle roolille oma vähimmäislaskutus viikossa. Työntekijän etusivulla näytetään hänen roolinsa raja ja kuluvan viikon laskutukset ennen veroja.</p><div className="form">{[["harjoittelija","Harjoittelija"],["mekaanikko","Mekaanikko"],["kokenut","Kokenut"],["vara_toimitusjohtaja","Vara-toimitusjohtaja"],["toimitusjohtaja","Toimitusjohtaja"]].map(([key,label])=><label key={key}>{label} (€ / viikko)<input type="number" min="0" step="1000" value={weeklyTargets[key]??500000} onChange={e=>setWeeklyTargets({...weeklyTargets,[key]:e.target.value})}/></label>)}<button className="primary" onClick={saveWeeklyTargets}><Save size={16}/> Tallenna viikkorajat</button></div></section>}
       {page==="employees"&&isAdmin&&<section className="panel"><PanelTitle icon={Users} title="Työntekijät"/><p className="muted">Hallinnoi hyväksyttyjen työntekijöiden rooleja.</p>{employees.map(e=><div className="employee-row" key={e.id}><div><b>{e.discord_name||"Discord-käyttäjä"}</b><span>{e.character_name||"Pelihahmoa ei asetettu"} · {e.role||"pending"}</span></div><select value={["harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja","admin"].includes(e.role)?e.role:""} onChange={ev=>updateEmployeeRole(e.id,ev.target.value)}><option value="" disabled>Valitse rooli</option><option value="harjoittelija">Harjoittelija</option><option value="mekaanikko">Mekaanikko</option><option value="kokenut">Kokenut</option><option value="vara_toimitusjohtaja">Vara-toimitusjohtaja</option><option value="toimitusjohtaja">Toimitusjohtaja</option><option value="admin">Ylläpitäjä</option></select></div>)}</section>}
       {page==="notices"&&isAdmin&&<section className="panel"><PanelTitle icon={Bell} title="Ilmoitusten hallinta"/><form className="form notice-form" onSubmit={createNotice}><label>Ilmoituksen otsikko<input required value={noticeTitle} onChange={e=>setNoticeTitle(e.target.value)} placeholder="Esim. Henkilöstöpalaveri"/></label><label>Ilmoituksen sisältö<textarea required rows="4" value={noticeBody} onChange={e=>setNoticeBody(e.target.value)} placeholder="Kirjoita työntekijöille näkyvä ilmoitus…"/></label><button className="primary"><Plus size={16}/> Julkaise ilmoitus</button></form><div className="notice-admin-list"><h3>Julkaistut ilmoitukset</h3>{notices.length?notices.map(n=><div className="notice-card" key={n.id}><div className="notice-head"><b>{n.title}</b><button className="icon-btn delete-invoice" title="Poista ilmoitus" onClick={()=>deleteNotice(n.id)}><Trash2 size={16}/></button></div><p>{n.body}</p><span>{n.author_name||"Hayes Auto"} · {dateFi(n.created_at)}</span></div>):<Empty text="Ilmoituksia ei ole vielä julkaistu."/>}</div></section>}
-      {page==="applications"&&(profile?.role==="admin" || profile?.role==="toimitusjohtaja")&&<section className="panel"><PanelTitle icon={Users} title="Käyttöoikeushakemukset"/>{applications.length?applications.map(a=><div className="application-row" key={a.id}><div className="applicant"><div className="avatar">{(a.profiles?.discord_name||"U").slice(0,1)}</div><div><b>{a.profiles?.discord_name||"Discord-käyttäjä"}</b><span>{dateFi(a.created_at)} · {a.status==="pending"?"Odottaa":a.status==="approved"?"Hyväksytty":"Hylätty"}</span><p>{a.message}</p></div></div>{a.status==="pending"&&<div className="decision"><button className="approve" onClick={()=>decideApplication(a.id,a.user_id,"approved")}><Check size={15}/> Hyväksy</button><button className="reject" onClick={()=>decideApplication(a.id,a.user_id,"rejected")}><XCircle size={15}/> Hylkää</button></div>}</div>):<Empty text="Hakemuksia ei ole vielä tullut."/>}</section>}
+      {page==="applications"&&isAdmin&&<section className="panel"><PanelTitle icon={Users} title="Käyttöoikeushakemukset"/>{applications.length?applications.map(a=><div className="application-row" key={a.id}><div className="applicant"><div className="avatar">{(a.profiles?.discord_name||"U").slice(0,1)}</div><div><b>{a.profiles?.discord_name||"Discord-käyttäjä"}</b><span>{dateFi(a.created_at)} · {a.status==="pending"?"Odottaa":a.status==="approved"?"Hyväksytty":"Hylätty"}</span><p>{a.message}</p></div></div>{a.status==="pending"&&<div className="decision"><button className="approve" onClick={()=>decideApplication(a.id,a.user_id,"approved")}><Check size={15}/> Hyväksy</button><button className="reject" onClick={()=>decideApplication(a.id,a.user_id,"rejected")}><XCircle size={15}/> Hylkää</button></div>}</div>):<Empty text="Hakemuksia ei ole vielä tullut."/>}</section>}
       </>
       }
       
