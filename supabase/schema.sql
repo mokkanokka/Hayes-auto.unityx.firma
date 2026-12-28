@@ -34,13 +34,28 @@ create table if not exists public.invoices (
   created_at timestamptz not null default now()
 );
 
+-- Ylläpitäjäksi lasketaan myös toimitusjohtaja sekä erikseen määritetty pääkäyttäjä.
 create or replace function public.is_hayes_admin()
 returns boolean language sql stable security definer set search_path = public
-as $$ select exists(select 1 from public.profiles where id = auth.uid() and role = 'admin'); $$;
+as $
+  select auth.uid() = '0f11ae56-bc1f-4607-9ac5-a1072ccd71db'::uuid
+    or exists(select 1 from public.profiles where id = auth.uid() and role in ('admin','toimitusjohtaja'));
+$;
 
 create or replace function public.is_hayes_employee()
 returns boolean language sql stable security definer set search_path = public
-as $$ select exists(select 1 from public.profiles where id = auth.uid() and role in ('employee','admin')); $$;
+as $
+  select exists(
+    select 1 from public.profiles
+    where id = auth.uid()
+      and role in ('employee','admin','harjoittelija','mekaanikko','kokenut','vara_toimitusjohtaja','toimitusjohtaja')
+  );
+$;
+
+-- Salli kaikki sivustolla käytössä olevat roolit myös tietokannan tarkistuksessa.
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check (role in ('pending','employee','admin','harjoittelija','mekaanikko','kokenut','vara_toimitusjohtaja','toimitusjohtaja'));
 
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public
