@@ -345,32 +345,107 @@ function App() {
         if(statsPeriod==="30d") start.setDate(start.getDate()-29);
         if(statsPeriod==="3m") start.setMonth(start.getMonth()-3);
         if(statsPeriod==="6m") start.setMonth(start.getMonth()-6);
-        const dayCount = Math.max(1,Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate())-start)/86400000)+1);
-        const daily = Array.from({length:dayCount},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return {date:d,total:0,count:0};});
-        const byDay = new Map(daily.map(x=>[x.date.getFullYear()+"-"+x.date.getMonth()+"-"+x.date.getDate(),x]));
-        invoices.forEach(x=>{const d=new Date(x.created_at);const key=d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate();const slot=byDay.get(key);if(slot){slot.total+=Number(x.amount||0);slot.count++;}});
-        const periodInvoices = invoices.filter(x=>new Date(x.created_at)>=start && new Date(x.created_at)<=now);
-        const periodTotal = periodInvoices.reduce((sum,x)=>sum+Number(x.amount||0),0);
+        const dayCount=Math.max(1,Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate())-start)/86400000)+1);
+        const daily=Array.from({length:dayCount},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return {date:d,total:0,count:0};});
+        const byDay=new Map(daily.map(x=>[x.date.getFullYear()+"-"+x.date.getMonth()+"-"+x.date.getDate(),x]));
+        invoices.forEach(x=>{const d=new Date(x.created_at);const slot=byDay.get(d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate());if(slot){slot.total+=Number(x.amount||0);slot.count++;}});
+        const periodInvoices=invoices.filter(x=>new Date(x.created_at)>=start&&new Date(x.created_at)<=now);
+        const periodTotal=periodInvoices.reduce((sum,x)=>sum+Number(x.amount||0),0);
         const width=900,height=300,pad=48;
         const actualMax=Math.max(0,...daily.map(x=>x.total));
-        // Skaala mukautuu automaattisesti kaikkiin aikajaksoihin ja kasvaa datan mukana.
-        const rawMax=Math.max(1,actualMax);
-        const roughStep=rawMax/5;
-        const magnitude=Math.pow(10,Math.floor(Math.log10(roughStep)));
+        const rawMax=Math.max(1,actualMax),roughStep=rawMax/5,magnitude=Math.pow(10,Math.floor(Math.log10(roughStep)));
         const normalizedStep=roughStep/magnitude;
         const niceStep=(normalizedStep<=1?1:normalizedStep<=2?2:normalizedStep<=5?5:10)*magnitude;
         const max=Math.max(niceStep*5,Math.ceil(actualMax/niceStep)*niceStep);
         const gridValues=Array.from({length:6},(_,i)=>max*i/5);
-        const points=daily.map((x,i)=>({ ...x, x:pad+(daily.length===1?0:i*(width-pad*2)/(daily.length-1)), y:height-pad-(x.total/max)*(height-pad*2)}));
+        const points=daily.map((x,i)=>({...x,x:pad+(daily.length===1?0:i*(width-pad*2)/(daily.length-1)),y:height-pad-(x.total/max)*(height-pad*2)}));
         const axisMoney=value=>value>=1000000?(value/1000000).toLocaleString("fi-FI",{maximumFractionDigits:1})+" M":Math.round(value/1000).toLocaleString("fi-FI")+" t";
         const path=points.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ");
+
+        // Vertaa valittua jaksoa sitä välittömästi edeltäneeseen yhtä pitkään jaksoon.
+        const previousStart=new Date(start.getTime()-dayCount*86400000);
+        const previousEnd=new Date(start.getTime()-1);
+        const previousInvoices=statsPeriod==="all"?[]:invoices.filter(x=>{const d=new Date(x.created_at);return d>=previousStart&&d<=previousEnd;});
+        const previousTotal=previousInvoices.reduce((sum,x)=>sum+Number(x.amount||0),0);
+        const revenueChange=previousTotal>0?(periodTotal-previousTotal)/previousTotal*100:null;
+
+        // Aktiivisuus viikonpäivittäin.
+        const weekdayNames=["Su","Ma","Ti","Ke","To","Pe","La"];
+        const weekdays=weekdayNames.map((name,index)=>({name,total:0,count:0}));
+        periodInvoices.forEach(x=>{const day=weekdays[new Date(x.created_at).getDay()];day.total+=Number(x.amount||0);day.count++;});
+        const busiestDay=[...weekdays].sort((a,b)=>b.total-a.total)[0];
+        const weekdayMax=Math.max(1,...weekdays.map(x=>x.total));
+
+        // Palvelut tunnistetaan laskun työkuvauksesta (esim. Xenon x2).
+        const services=serviceCatalog.map(item=>{
+          const escaped=item.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+          const re=new RegExp("(?:^| · |, )"+escaped+"\\s+x(\\d+)","gi");
+          let quantity=0;
+          periodInvoices.forEach(inv=>{const matches=String(inv.work||"").matchAll(re);for(const match of matches)quantity+=Number(match[1]||0);});
+          return {...item,quantity,estimatedRevenue:quantity*Number(item.price||0)};
+        }).filter(x=>x.quantity>0).sort((a,b)=>b.quantity-a.quantity);
+        const serviceTotal=services.reduce((sum,x)=>sum+x.estimatedRevenue,0);
+
+        // Tuloslaskelma: laskutuksesta vähennetään ensin 35 % vero ja sen jälkeen roolikohtainen provisio.
+        const roleByUser=new Map(employees.map(e=>[e.id,e.role]));
+        const taxTotal=periodTotal*0.35;
+        const netTotal=periodTotal-taxTotal;
+        const payrollTotal=periodInvoices.reduce((sum,x)=>{
+          const role=roleByUser.get(x.created_by)||"mekaanikko";
+          const rate=Number(x.commission_rate??commissions[role]??({harjoittelija:25,mekaanikko:30,kokenut:35,vara_toimitusjohtaja:40,toimitusjohtaja:50}[role]??30));
+          return sum+invoiceNet(x)*rate/100;
+        },0);
+        const companyShare=netTotal-payrollTotal;
+
+        const employeeRanking=Object.values(periodInvoices.reduce((acc,x)=>{
+          const key=x.created_by||x.employee_name||"unknown";
+          if(!acc[key])acc[key]={name:x.employee_name||"Tuntematon",gross:0,net:0,count:0};
+          acc[key].gross+=Number(x.amount||0);acc[key].net+=invoiceNet(x);acc[key].count++;
+          return acc;
+        },{})).sort((a,b)=>b.gross-a.gross);
+        const rankMax=Math.max(1,...employeeRanking.map(x=>x.gross));
         return <section className="stats-page">
           <div className="stats-periods">{[["7d","7 päivää"],["30d","30 päivää"],["3m","3 kuukautta"],["6m","6 kuukautta"],["all","Koko ajalta"]].map(([key,label])=><button key={key} className={statsPeriod===key?"active":""} onClick={()=>setStatsPeriod(key)}>{label}</button>)}</div>
-          <div className="stats-summary"><div className="stat"><div className="stat-top"><span>Yhteensä laskutettu</span><FileText size={17}/></div><strong>{money(periodTotal)}</strong></div><div className="stat"><div className="stat-top"><span>Laskutuksia</span><ClipboardList size={17}/></div><strong>{periodInvoices.length}</strong></div><div className="stat"><div className="stat-top"><span>Laskutuspäiviä</span><Activity size={17}/></div><strong>{daily.filter(x=>x.count>0).length}</strong></div></div>
+          <div className="stats-summary">
+            <div className="stat"><div className="stat-top"><span>Yhteensä laskutettu</span><FileText size={17}/></div><strong>{money(periodTotal)}</strong></div>
+            <div className="stat"><div className="stat-top"><span>Laskutuksia</span><ClipboardList size={17}/></div><strong>{periodInvoices.length}</strong></div>
+            <div className="stat"><div className="stat-top"><span>Laskutuspäiviä</span><Activity size={17}/></div><strong>{daily.filter(x=>x.count>0).length}</strong></div>
+          </div>
           <section className="panel stats-chart-panel"><PanelTitle icon={ChartNoAxesCombined} title="Laskutus päivittäin"/><p className="muted">Vie hiiri käyrän pisteen päälle nähdäksesi päivän ja tarkan laskutussumman. Summat näytetään ennen veroja.</p>
             <div className="stats-chart-wrap"><svg className="stats-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Päivittäinen laskutuskaavio">{gridValues.map((value,i)=>{const y=height-pad-(value/max)*(height-pad*2);return <g key={i}><line x1={pad} y1={y} x2={width-pad} y2={y} stroke="#354253" strokeWidth="1" strokeDasharray={i===0?"0":"4 5"}/><text x={pad-9} y={y+4} textAnchor="end" fill="#9aa8b8" fontSize="12">{axisMoney(value)}</text></g>;})}<line x1={pad} y1={pad} x2={pad} y2={height-pad} stroke="#354253" strokeWidth="1"/><path d={path} fill="none" stroke="#398bff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>{points.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={daily.length>120?2.2:4} fill="#80baff" stroke="#0b1119" strokeWidth="2"><title>{dateFi(p.date)} · {money(p.total)} · {p.count} laskua</title></circle>)}</svg></div>
             <div className="stats-chart-labels"><span>{daily[0]?dateFi(daily[0].date):"—"}</span><span>{daily[daily.length-1]?dateFi(daily[daily.length-1].date):"—"}</span></div>
           </section>
+
+          <div className="stats-feature-grid">
+            <section className="panel stats-feature"><PanelTitle icon={Activity} title="Aktiivisimmat päivät"/><p className="muted">Laskutus ja laskujen määrä viikonpäivittäin.</p>
+              <div className="weekday-list">{weekdays.map(day=><div className="weekday-row" key={day.name}><b>{day.name}</b><div className="stats-bar-track"><i style={{width:`${day.total/weekdayMax*100}%`}}/></div><span>{day.count} kpl</span><strong>{money(day.total)}</strong></div>)}</div>
+              <div className="stats-insight">Vilkkain päivä: <b>{busiestDay?.name||"—"}</b> · {money(busiestDay?.total||0)}</div>
+            </section>
+            <section className="panel stats-feature"><PanelTitle icon={CircleDollarSign} title="Suosituimmat palvelut"/><p className="muted">Palveluiden kappalemäärät valitulla aikavälillä. Arvioitu myynti käyttää nykyistä hinnastoa.</p>
+              {services.length?<div className="service-stats-list">{services.slice(0,8).map(item=><div className="service-stat-row" key={item.id}><div><b>{item.name}</b><span>{item.quantity} kpl · {money(item.estimatedRevenue)}</span></div><div className="stats-bar-track"><i style={{width:`${item.quantity/Math.max(1,services[0].quantity)*100}%`}}/></div></div>)}</div>:<Empty text="Tällä aikavälillä ei ole palvelulaskutuksia."/>}
+              <div className="stats-insight">Palveluiden arvioitu myynti: <b>{money(serviceTotal)}</b></div>
+            </section>
+          </div>
+
+          <section className="panel stats-feature"><PanelTitle icon={CircleDollarSign} title="Yrityksen tuloslaskelma"/><p className="muted">Laskutuksesta vähennetään ensin 35 % verot ja sen jälkeen työntekijöiden roolikohtaiset provisiot.</p>
+            <div className="profit-grid">
+              <div><span>Kokonaislaskutus</span><strong>{money(periodTotal)}</strong></div>
+              <div><span>Verot 35 %</span><strong className="negative">− {money(taxTotal)}</strong></div>
+              <div><span>Verot vähennetty</span><strong>{money(netTotal)}</strong></div>
+              <div><span>Työntekijöiden provisiot</span><strong className="negative">− {money(payrollTotal)}</strong></div>
+              <div className="profit-result"><span>Yritykselle jää</span><strong>{money(companyShare)}</strong></div>
+            </div>
+          </section>
+
+          <div className="stats-feature-grid">
+            <section className="panel stats-feature"><PanelTitle icon={Users} title="Työntekijöiden ranking"/><p className="muted">Järjestetty kokonaislaskutuksen mukaan valitulla aikavälillä.</p>
+              {employeeRanking.length?<div className="employee-stats-ranking">{employeeRanking.map((person,index)=><div className="employee-stats-row" key={person.name+index}><b className="employee-stats-place">#{index+1}</b><div className="employee-stats-main"><strong>{person.name}</strong><div className="stats-bar-track"><i style={{width:`${person.gross/rankMax*100}%`}}/></div><small>{person.count} laskua · Netto {money(person.net)}</small></div><strong>{money(person.gross)}</strong></div>)}</div>:<Empty text="Ei laskutuksia tällä aikavälillä."/>}
+            </section>
+            <section className="panel stats-feature"><PanelTitle icon={ChartNoAxesCombined} title="Liikevaihdon vertailu"/><p className="muted">{statsPeriod==="all"?"Koko ajalta -näkymässä vertailujaksoa ei ole.":"Vertailu valittua aikaväliä edeltävään yhtä pitkään jaksoon."}</p>
+              <div className="revenue-compare"><div><span>Valittu jakso</span><strong>{money(periodTotal)}</strong></div><div><span>Edellinen jakso</span><strong>{statsPeriod==="all"?"—":money(previousTotal)}</strong></div><div className="revenue-change"><span>Muutos</span><strong className={revenueChange===null?"":revenueChange>=0?"positive":"negative"}>{statsPeriod==="all"||revenueChange===null?"—":(revenueChange>=0?"+":"")+revenueChange.toLocaleString("fi-FI",{maximumFractionDigits:1})+" %"}</strong></div></div>
+              {statsPeriod!=="all"&&previousTotal===0&&<small className="muted">Edellisellä vertailujaksolla ei ollut laskutuksia.</small>}
+            </section>
+          </div>
           <section className="panel stats-invoices"><PanelTitle icon={FileText} title={`Kaikki laskutukset (${periodInvoices.length})`}/><InvoiceRows items={periodInvoices} onDelete={deleteInvoice} gross/></section>
         </section>;
       })()}
