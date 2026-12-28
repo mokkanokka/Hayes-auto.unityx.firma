@@ -73,10 +73,15 @@ function App() {
 
   useEffect(() => {
     if (!isConfigured) { setLoading(false); return; }
+    const isDiscordCallback = new URLSearchParams(window.location.search).has("code") || window.location.hash.includes("access_token=");
+    if (!isDiscordCallback) sessionStorage.removeItem("hayes-discord-login-pending");
     supabase.auth.getSession().then(({data}) => setSession(data.session));
     const { data: listener } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
-      if (event === "SIGNED_IN") setPendingLoginSuccess(true);
+      if (event === "SIGNED_IN" && sessionStorage.getItem("hayes-discord-login-pending") === "1" && isDiscordCallback) {
+        sessionStorage.removeItem("hayes-discord-login-pending");
+        setPendingLoginSuccess(true);
+      }
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -118,11 +123,15 @@ function App() {
   }
 
   async function signIn() {
+    sessionStorage.setItem("hayes-discord-login-pending", "1");
     const {error} = await supabase.auth.signInWithOAuth({
       provider:"discord",
       options:{redirectTo:window.location.origin, scopes:"identify"}
     });
-    if (error) setNotice(error.message);
+    if (error) {
+      sessionStorage.removeItem("hayes-discord-login-pending");
+      setNotice(error.message);
+    }
   }
 
   async function signOut() { await supabase.auth.signOut(); setPage("home"); }
