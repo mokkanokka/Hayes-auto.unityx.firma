@@ -121,3 +121,11 @@ body{background:#050607}
 .app-shell>.cursor-water-glow{z-index:0}
 .app-shell>.sidebar,.app-shell>.main{position:relative;z-index:1}
 @media (hover:none),(pointer:coarse){.cursor-water-glow{display:none}}
+
+
+/* Sharper, more square UI cards and notification bubbles */
+.panel,.stat,.weekly-target-card,.profile-summary,.status-box,.toast,.modal,.login-card,.admin-stat,.admin-shortcut,.notice-card,.autofill,.searchbox,.form input,.form textarea,.form select,.employee-row select,.mode-switch,.nav-item,.primary,.secondary,.approve,.reject,.pending-panel{
+  border-radius:5px;
+}
+.brand-mark{border-radius:7px}
+.welcome-icon,.invoice-icon{border-radius:5px}
