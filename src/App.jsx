@@ -102,26 +102,13 @@ function App() {
     );
     if (!canManageApplications) return;
     const refreshApplications = async () => {
-      const {data, error} = await supabase
-        .from("applications")
-        .select("*")
-        .order("created_at", {ascending:false});
+      const {data, error} = await supabase.rpc("get_hayes_applications");
       if (error) {
         console.error("Hakemusten lataus epäonnistui:", error);
         setNotice("Hakemusten lataus epäonnistui: " + error.message);
         return;
       }
-      const userIds=[...new Set((data||[]).map(a=>a.user_id).filter(Boolean))];
-      let profileRows=[];
-      if(userIds.length){
-        const {data:rows,error:profilesError}=await supabase.from("profiles").select("id,discord_name,character_name").in("id",userIds);
-        if(profilesError){
-          console.error("Hakijoiden profiilien lataus epäonnistui:",profilesError);
-          setNotice("Hakijoiden tietojen lataus epäonnistui: "+profilesError.message);
-        } else profileRows=rows||[];
-      }
-      const byId=Object.fromEntries(profileRows.map(p=>[p.id,p]));
-      setApplications((data||[]).map(a=>({...a,profiles:byId[a.user_id]||null})));
+      setApplications((data||[]).map(a=>({...a,profiles:{discord_name:a.discord_name,character_name:a.character_name}})));
     };
     refreshApplications();
     const timer = setInterval(refreshApplications, 10000);
@@ -165,15 +152,14 @@ function App() {
     if (w?.length) setWeeklyTargets(prev=>({...prev,...Object.fromEntries(w.map(x=>[x.role_key,Number(x.minimum_amount)]))}));
     if (p?.role === "admin" || p?.role === "toimitusjohtaja" || uid === "0f11ae56-bc1f-4607-9ac5-a1072ccd71db") {
       const [{data:a,error:applicationsError}, {data:e,error:employeesError}] = await Promise.all([
-        supabase.from("applications").select("*").order("created_at", {ascending:false}),
+        supabase.rpc("get_hayes_applications"),
         supabase.from("profiles").select("*").order("created_at", {ascending:false})
       ]);
       if(applicationsError){
         console.error("Hakemusten lataus epäonnistui:",applicationsError);
         setNotice("Hakemusten lataus epäonnistui: "+applicationsError.message);
       } else {
-        const byId=Object.fromEntries((e||[]).map(p=>[p.id,p]));
-        setApplications((a||[]).map(item=>({...item,profiles:byId[item.user_id]||null})));
+        setApplications((a||[]).map(item=>({...item,profiles:{discord_name:item.discord_name,character_name:item.character_name}})));
       }
       if(employeesError) setNotice("Työntekijöiden lataus epäonnistui: "+employeesError.message);
       setEmployees(e || []);
