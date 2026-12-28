@@ -278,9 +278,12 @@ function App() {
       <>
       {page==="statistics"&&isAdmin&&(()=>{
         const now = new Date();
-        const days = statsPeriod==="7d"?7:statsPeriod==="30d"?30:statsPeriod==="3m"?90:statsPeriod==="6m"?180:null;
         const oldest = invoices.length ? new Date(Math.min(...invoices.map(x=>new Date(x.created_at).getTime()))) : now;
-        const start = days ? new Date(now.getFullYear(),now.getMonth(),now.getDate()-(days-1)) : new Date(oldest.getFullYear(),oldest.getMonth(),oldest.getDate());
+        const start = statsPeriod==="all" ? new Date(oldest.getFullYear(),oldest.getMonth(),oldest.getDate()) : new Date(now.getFullYear(),now.getMonth(),now.getDate());
+        if(statsPeriod==="7d") start.setDate(start.getDate()-6);
+        if(statsPeriod==="30d") start.setDate(start.getDate()-29);
+        if(statsPeriod==="3m") start.setMonth(start.getMonth()-3);
+        if(statsPeriod==="6m") start.setMonth(start.getMonth()-6);
         const dayCount = Math.max(1,Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate())-start)/86400000)+1);
         const daily = Array.from({length:dayCount},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return {date:d,total:0,count:0};});
         const byDay = new Map(daily.map(x=>[x.date.getFullYear()+"-"+x.date.getMonth()+"-"+x.date.getDate(),x]));
