@@ -191,3 +191,16 @@ body{background:#050607}
 .invoice-service-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:7px}
 .invoice-service-total span{font-size:12px;color:#aab8c9}
 .invoice-service-total strong{font-size:16px;color:#80baff}
+
+
+/* Compact two-column service selector with plus/minus controls */
+.invoice-service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;row-gap:0}
+.invoice-service-row{min-width:0;gap:8px;padding:11px 0}
+.invoice-service-info{min-width:0;flex:1;display:grid;gap:4px}
+.invoice-service-info b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.invoice-service-controls{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.invoice-service-controls button{width:29px;height:29px;display:grid;place-items:center;padding:0;border:1px solid #3a4655;border-radius:4px;background:#171c22;color:#e8edf4;font-size:19px;line-height:1;cursor:pointer}
+.invoice-service-controls button:hover:not(:disabled){background:#26384d;border-color:#5798df}
+.invoice-service-controls button:disabled{opacity:.3;cursor:not-allowed}
+.invoice-service-controls strong{min-width:17px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;color:#f1f5fa}
+@media(max-width:520px){.invoice-service-grid{grid-template-columns:1fr;column-gap:0}}
