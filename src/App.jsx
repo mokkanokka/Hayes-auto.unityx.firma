@@ -353,8 +353,13 @@ function App() {
         const periodTotal = periodInvoices.reduce((sum,x)=>sum+Number(x.amount||0),0);
         const width=900,height=300,pad=48;
         const actualMax=Math.max(0,...daily.map(x=>x.total));
-        const fixedMax=statsPeriod==="7d"?10000000:statsPeriod==="30d"?50000000:(statsPeriod==="3m"||statsPeriod==="6m")?100000000:0;
-        const max=fixedMax?Math.max(fixedMax,actualMax):Math.max(1000000,Math.ceil(actualMax/1000000)*1000000);
+        // Skaala mukautuu automaattisesti kaikkiin aikajaksoihin ja kasvaa datan mukana.
+        const rawMax=Math.max(1,actualMax);
+        const roughStep=rawMax/5;
+        const magnitude=Math.pow(10,Math.floor(Math.log10(roughStep)));
+        const normalizedStep=roughStep/magnitude;
+        const niceStep=(normalizedStep<=1?1:normalizedStep<=2?2:normalizedStep<=5?5:10)*magnitude;
+        const max=Math.max(niceStep*5,Math.ceil(actualMax/niceStep)*niceStep);
         const gridValues=Array.from({length:6},(_,i)=>max*i/5);
         const points=daily.map((x,i)=>({ ...x, x:pad+(daily.length===1?0:i*(width-pad*2)/(daily.length-1)), y:height-pad-(x.total/max)*(height-pad*2)}));
         const axisMoney=value=>value>=1000000?(value/1000000).toLocaleString("fi-FI",{maximumFractionDigits:1})+" M":Math.round(value/1000).toLocaleString("fi-FI")+" t";
