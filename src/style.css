@@ -270,3 +270,17 @@ body{background:#050607}
 .admin-setting-unit{font-size:11px;color:#8d9aaa;min-width:14px}
 .admin-settings-panel .admin-settings-save{width:100%;min-height:38px}
 @media(max-width:520px){.admin-settings-panel{padding:15px}.admin-setting-row{min-height:44px;padding:7px 9px}.admin-setting-input{flex-basis:100px}}
+
+
+/* Extra compact layout for the commissions settings only */
+.commission-settings-panel{max-width:500px;padding:15px}
+.commission-settings-panel .panel-title{margin-bottom:10px}
+.commission-settings-panel .settings-intro{font-size:11px;line-height:1.45;margin:3px 0 12px}
+.commission-settings-panel .admin-settings-list{gap:6px;margin-bottom:12px}
+.commission-settings-panel .admin-setting-row{min-height:39px;padding:6px 9px}
+.commission-settings-panel .admin-setting-name{font-size:11px}
+.commission-settings-panel .admin-setting-input{flex-basis:88px;gap:5px}
+.commission-settings-panel .admin-setting-input input{height:27px;padding:3px 7px;font-size:12px}
+.commission-settings-panel .admin-setting-unit{font-size:10px}
+.commission-settings-panel .admin-settings-save{min-height:33px;padding:7px 12px;font-size:11px}
+@media(max-width:520px){.commission-settings-panel{padding:12px}.commission-settings-panel .admin-setting-row{min-height:37px}.commission-settings-panel .admin-setting-input{flex-basis:82px}}
