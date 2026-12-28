@@ -256,3 +256,17 @@ body{background:#050607}
 .catalog-add{margin-top:18px;padding:14px;background:#0b0f14;border:1px solid #252e39;border-radius:5px}
 .catalog-add button{margin-top:3px}
 @media(max-width:520px){.catalog-edit-row{grid-template-columns:minmax(0,1fr) minmax(80px,.65fr)}.catalog-edit-row button{width:100%}.catalog-add{padding:11px}}
+
+
+/* Compact, refined admin settings for commissions and weekly targets */
+.admin-settings-panel{max-width:620px}
+.admin-settings-panel .settings-intro{max-width:520px;margin:4px 0 18px;font-size:12px;line-height:1.55;color:#929eac}
+.admin-settings-list{display:grid;gap:8px;margin:0 0 17px}
+.admin-setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;padding:8px 11px;background:linear-gradient(110deg,#111820,#0c1015);border:1px solid #252f3b;border-radius:6px}
+.admin-setting-name{font-size:12px;font-weight:650;color:#e5edf7}
+.admin-setting-input{display:flex;align-items:center;gap:7px;flex:0 0 112px}
+.admin-setting-input input{width:100%;height:32px;min-width:0;padding:4px 9px;text-align:right;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;color:#f2f7ff;background:#080c11;border:1px solid #303d4b;border-radius:5px;outline:none}
+.admin-setting-input input:focus{border-color:#398bff;box-shadow:0 0 0 2px #398bff22}
+.admin-setting-unit{font-size:11px;color:#8d9aaa;min-width:14px}
+.admin-settings-panel .admin-settings-save{width:100%;min-height:38px}
+@media(max-width:520px){.admin-settings-panel{padding:15px}.admin-setting-row{min-height:44px;padding:7px 9px}.admin-setting-input{flex-basis:100px}}
