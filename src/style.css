@@ -204,3 +204,12 @@ body{background:#050607}
 .invoice-service-controls button:disabled{opacity:.3;cursor:not-allowed}
 .invoice-service-controls strong{min-width:17px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;color:#f1f5fa}
 @media(max-width:520px){.invoice-service-grid{grid-template-columns:1fr;column-gap:0}}
+
+
+/* Place decrement and increment controls on opposite sides of each service */
+.invoice-service-row{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.invoice-service-info{flex:1;min-width:0;text-align:center;display:grid;justify-items:center;gap:3px}
+.invoice-service-info strong{font-size:12px;color:#dce9f8;font-variant-numeric:tabular-nums}
+.service-step-button{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;padding:0;border:1px solid #3a4655;border-radius:4px;background:#171c22;color:#e8edf4;font-size:19px;line-height:1;cursor:pointer}
+.service-step-button:hover:not(:disabled){background:#26384d;border-color:#5798df}
+.service-step-button:disabled{opacity:.3;cursor:not-allowed}
