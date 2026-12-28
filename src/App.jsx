@@ -199,7 +199,8 @@ function App() {
     if(lookupError) return setNotice("Aiemman hakemuksen tarkistus epäonnistui: "+lookupError.message);
     let error=null;
     if(previous) {
-      if(previous.status==="pending") return setNotice("Sinulla on jo hakemus käsittelyssä.");
+      // Jos profiili on hylätty/potkittu, vanha pending-hakemus ei saa estää uutta hakemusta.
+      if(previous.status==="pending" && profile?.application_status!=="rejected") return setNotice("Sinulla on jo hakemus käsittelyssä.");
       const result=await supabase.from("applications").update({
         message,status:"pending",reviewed_at:null,created_at:new Date().toISOString()
       }).eq("id",previous.id);
@@ -301,6 +302,9 @@ function App() {
     const {error}=await supabase.from("profiles").update({role:"pending",application_status:"rejected"}).eq("id",id);
     if(error) return setNotice("Työntekijän poistaminen epäonnistui: "+error.message);
     setEmployees(prev=>prev.map(x=>x.id===id?{...x,role:"pending",application_status:"rejected"}:x));
+    // Merkitään myös vanha hakemus hylätyksi, jotta uudelle hakemukselle avautuu reitti.
+    const {error:applicationError}=await supabase.from("applications").update({status:"rejected",reviewed_at:new Date().toISOString()}).eq("user_id",id).neq("status","rejected");
+    if(applicationError) console.error("Vanhan hakemuksen tilan päivitys epäonnistui:",applicationError);
     const logged=await logActivity("Työntekijä potkittu",`${name} · ${roleNames[previousRole]||previousRole} → Ei roolia · Käyttöoikeus poistettu, uusi hakemus vaaditaan.`);
     if(logged) setNotice("Työntekijä poistettu. Hän voi hakea käyttöoikeutta uudelleen.");
   }
