@@ -35,6 +35,12 @@ function App() {
   const [applyText, setApplyText] = useState("");
 
   useEffect(() => {
+    if (!notice) return;
+    const timeout = setTimeout(() => setNotice(""), 2500);
+    return () => clearTimeout(timeout);
+  }, [notice]);
+
+  useEffect(() => {
     if (!isConfigured) { setLoading(false); return; }
     supabase.auth.getSession().then(({data}) => setSession(data.session));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
