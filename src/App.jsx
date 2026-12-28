@@ -290,10 +290,10 @@ function App() {
     if(error) return setNotice("Hinnan tallennus epäonnistui: "+error.message);
     const previous=serviceCatalog.find(x=>x.id===id);
     setServiceCatalog(prev=>prev.map(x=>x.id===id?data:x));
-    const changes=[];
-    if(previous&&previous.name!==name) changes.push(`Nimi: ${previous.name} → ${name}`);
-    if(previous&&Number(previous.price)!==price) changes.push(`Hinta: ${money(previous.price)} → ${money(price)}`);
-    const logged=await logActivity("Hinnastoa muokattu",`${name} · ${changes.join(" · ")||"Palvelun tiedot tallennettu"}`);
+    const changeDetails=[];
+    if(previous&&previous.name!==name) changeDetails.push(`Nimi: ${previous.name} → ${name}`);
+    if(previous&&Number(previous.price)!==price) changeDetails.push(`Hinta: ${money(previous.price)} → ${money(price)}`);
+    const logged=await logActivity("Hinnastoa muokattu",`${name} · ${changeDetails.join(" · ")||"Palvelun tiedot tallennettu"}`);
     if(logged) setNotice("Hinnasto päivitetty.");
   }
 
