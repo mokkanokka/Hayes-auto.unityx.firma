@@ -34,6 +34,7 @@ function App() {
   const [pendingLoginSuccess, setPendingLoginSuccess] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
   const [search, setSearch] = useState("");
+  const [statsPeriod, setStatsPeriod] = useState("30d");
   const [form, setForm] = useState({ character_name:"", vehicle:"", work:"", amount:"" });
   const [applyText, setApplyText] = useState("");
   const cursorGlowRef = useRef(null);
@@ -91,17 +92,25 @@ function App() {
   async function loadData() {
     setLoading(true);
     const uid = session.user.id;
-    const [{data:p, error:profileError}, {data:i, error:invoiceError}, {data:c, error:commissionError}, {data:n, error:noticeError}, {data:w, error:weeklyTargetError}] = await Promise.all([
+    const [{data:p, error:profileError}, {data:c, error:commissionError}, {data:n, error:noticeError}, {data:w, error:weeklyTargetError}] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
-      supabase.from("invoices").select("*").order("created_at", {ascending:false}).limit(500),
       supabase.from("commission_settings").select("*"),
       supabase.from("notices").select("*").order("created_at", {ascending:false}).limit(100),
       supabase.from("weekly_target_settings").select("*")
     ]);
+    let allInvoices = [];
+    let invoiceError = null;
+    for (let offset=0; ; offset+=1000) {
+      const {data:batch,error} = await supabase.from("invoices").select("*").order("created_at", {ascending:false}).range(offset,offset+999);
+      if (error) { invoiceError = error; break; }
+      allInvoices = allInvoices.concat(batch || []);
+      if (!batch || batch.length < 1000) break;
+    }
+    if (invoiceError) setNotice("Laskutusten lataus epäonnistui: "+invoiceError.message);
     if (profileError) setNotice("Profiilin lataus epäonnistui: "+profileError.message);
     if (noticeError && !noticeError.message.includes("public.notices")) setNotice("Ilmoitusten lataus epäonnistui: "+noticeError.message);
     setProfile(p || null);
-    setInvoices(i || []);
+    setInvoices(allInvoices);
     setNotices(n || []);
     if (commissionError) setNotice("Provisioiden lataus epäonnistui: "+commissionError.message);
     if (c?.length) setCommissions(Object.fromEntries(c.map(x=>[x.role_key,Number(x.percentage)])));
@@ -249,7 +258,7 @@ function App() {
   const approved = isSuperAdmin || ["admin","employee","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(profile?.role);
   const isAdmin = isSuperAdmin || profile?.role==="admin" || profile?.role==="toimitusjohtaja";
   const nav = viewMode==="admin" && isAdmin ? [
-    ["home","Hallinnan etusivu",Home],["prices","Hinnasto",CircleDollarSign],["applications","Hakemukset",ClipboardList],["employees","Työntekijät",Users],["commissions","Provisiot",Settings],["weekly-targets","Viikkorajat",ChartNoAxesCombined],["notices","Ilmoitukset",Bell]
+    ["home","Hallinnan etusivu",Home],["prices","Hinnasto",CircleDollarSign],["statistics","Statistiikat",ChartNoAxesCombined],["applications","Hakemukset",ClipboardList],["employees","Työntekijät",Users],["commissions","Provisiot",Settings],["weekly-targets","Viikkorajat",ChartNoAxesCombined],["notices","Ilmoitukset",Bell]
   ] : [
     ["home","Etusivu",Home],["invoices","Laskutukset",FileText],["prices","Hinnasto",CircleDollarSign],...(!approved?[["apply","Käyttöoikeushakemus",ClipboardList]]:[]),["profile","Oma profiili",UserRound]
   ];
@@ -267,6 +276,30 @@ function App() {
       {notice&&<div className="toast" onClick={()=>setNotice("")}>{notice}<X size={15}/></div>}
       {!approved && page!=="prices" ? <section className="panel pending-panel"><div className="pending-icon"><Clock3/></div><h2>{profile?.application_status==="pending"?"Hakemuksesi odottaa käsittelyä":"Et ole vielä saanut käyttöoikeutta"}</h2><p>{profile?.application_status==="pending"?"Ylläpitäjät käsittelevät hakemuksesi. Saat käyttöoikeuden, kun hakemus hyväksytään.":"Lähetä käyttöoikeushakemus Hayes Auton ylläpitäjille. Pääset käyttämään laskutusjärjestelmää hyväksynnän jälkeen."}</p><button className="secondary" onClick={()=>setPage("apply")}>Avaa hakemus</button></section> :
       <>
+      {page==="statistics"&&isAdmin&&(()=>{
+        const now = new Date();
+        const days = statsPeriod==="7d"?7:statsPeriod==="30d"?30:statsPeriod==="3m"?90:statsPeriod==="6m"?180:null;
+        const oldest = invoices.length ? new Date(Math.min(...invoices.map(x=>new Date(x.created_at).getTime()))) : now;
+        const start = days ? new Date(now.getFullYear(),now.getMonth(),now.getDate()-(days-1)) : new Date(oldest.getFullYear(),oldest.getMonth(),oldest.getDate());
+        const dayCount = Math.max(1,Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate())-start)/86400000)+1);
+        const daily = Array.from({length:dayCount},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return {date:d,total:0,count:0};});
+        const byDay = new Map(daily.map(x=>[x.date.getFullYear()+"-"+x.date.getMonth()+"-"+x.date.getDate(),x]));
+        invoices.forEach(x=>{const d=new Date(x.created_at);const key=d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate();const slot=byDay.get(key);if(slot){slot.total+=Number(x.amount||0);slot.count++;}});
+        const periodInvoices = invoices.filter(x=>new Date(x.created_at)>=start && new Date(x.created_at)<=now);
+        const periodTotal = periodInvoices.reduce((sum,x)=>sum+Number(x.amount||0),0);
+        const width=900,height=260,pad=34,max=Math.max(1,...daily.map(x=>x.total));
+        const points=daily.map((x,i)=>({ ...x, x:pad+(daily.length===1?0:i*(width-pad*2)/(daily.length-1)), y:height-pad-(x.total/max)*(height-pad*2)}));
+        const path=points.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ");
+        return <section className="stats-page">
+          <div className="stats-periods">{[["7d","7 päivää"],["30d","30 päivää"],["3m","3 kuukautta"],["6m","6 kuukautta"],["all","Koko ajalta"]].map(([key,label])=><button key={key} className={statsPeriod===key?"active":""} onClick={()=>setStatsPeriod(key)}>{label}</button>)}</div>
+          <div className="stats-summary"><div className="stat"><div className="stat-top"><span>Yhteensä laskutettu</span><FileText size={17}/></div><strong>{money(periodTotal)}</strong></div><div className="stat"><div className="stat-top"><span>Laskutuksia</span><ClipboardList size={17}/></div><strong>{periodInvoices.length}</strong></div><div className="stat"><div className="stat-top"><span>Laskutuspäiviä</span><Activity size={17}/></div><strong>{daily.filter(x=>x.count>0).length}</strong></div></div>
+          <section className="panel stats-chart-panel"><PanelTitle icon={ChartNoAxesCombined} title="Laskutus päivittäin"/><p className="muted">Vie hiiri käyrän pisteen päälle nähdäksesi päivän ja tarkan laskutussumman. Summat näytetään ennen veroja.</p>
+            <div className="stats-chart-wrap"><svg className="stats-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Päivittäinen laskutuskaavio"><line x1={pad} y1={height-pad} x2={width-pad} y2={height-pad} stroke="#354253" strokeWidth="1"/><line x1={pad} y1={pad} x2={pad} y2={height-pad} stroke="#354253" strokeWidth="1"/><path d={path} fill="none" stroke="#398bff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>{points.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={daily.length>120?2.2:4} fill="#80baff" stroke="#0b1119" strokeWidth="2"><title>{dateFi(p.date)} · {money(p.total)} · {p.count} laskua</title></circle>)}</svg></div>
+            <div className="stats-chart-labels"><span>{daily[0]?dateFi(daily[0].date):"—"}</span><span>{daily[daily.length-1]?dateFi(daily[daily.length-1].date):"—"}</span></div>
+          </section>
+          <section className="panel stats-invoices"><PanelTitle icon={FileText} title={`Kaikki laskutukset (${periodInvoices.length})`}/><InvoiceRows items={periodInvoices} onDelete={deleteInvoice} gross/></section>
+        </section>;
+      })()}
       {page==="prices"&&<section className="panel narrow"><PanelTitle icon={CircleDollarSign} title="Hinnasto"/><p className="muted">Hayes Auton palveluiden hinnat.</p><div className="price-list">{[["Tappiviri","165 000 €"],["Alavalot","20 000 €"],["Xenon","8 000 €"],["Ulkoiset","6 000 €"],["Värinvaihto","4 000 €"],["NOS","3 000 €"]].map(([name,price])=><div className="price-row" key={name}><b>{name}</b><strong>{price}</strong></div>)}</div></section>}
        {page==="home"&&viewMode==="admin"&&isAdmin&&<><section className="welcome panel admin-welcome"><div className="welcome-top"><div className="welcome-icon"><ShieldCheck/></div><div><h1>Hallintakeskus</h1><p>Hayes Auton henkilöstö, hakemukset ja asetukset yhdessä paikassa.</p></div></div><div className="admin-stats"><button className="admin-stat" onClick={()=>setPage("applications")}><span>Avoimet hakemukset</span><strong>{applications.filter(a=>a.status==="pending").length}</strong><small>Katso hakemukset</small></button><button className="admin-stat" onClick={()=>setPage("employees")}><span>Työntekijät</span><strong>{employees.filter(e=>["employee","admin","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(e.role)).length}</strong><small>Hallitse henkilöstöä</small></button><button className="admin-stat" onClick={()=>setPage("notices")}><span>Ilmoituksia</span><strong>{notices.length}</strong><small>Hallinnoi ilmoituksia</small></button></div></section><div className="admin-shortcuts"><button className="admin-shortcut" onClick={()=>setPage("applications")}><ClipboardList/><span><b>Hakemukset</b><small>Hyväksy tai hylkää käyttöoikeushakemuksia.</small></span></button><button className="admin-shortcut" onClick={()=>setPage("employees")}><Users/><span><b>Työntekijät</b><small>Katso henkilöstö ja vaihda rooleja.</small></span></button><button className="admin-shortcut" onClick={()=>setPage("commissions")}><Settings/><span><b>Provisiot</b><small>Muokkaa roolikohtaisia prosentteja.</small></span></button><button className="admin-shortcut" onClick={()=>setPage("notices")}><Bell/><span><b>Ilmoitukset</b><small>Julkaise tiedotteita työntekijöille.</small></span></button></div></>}
       {page==="home"&&viewMode!=="admin"&&<><section className="welcome panel"><div className="welcome-top"><div className="welcome-icon"><CarFront/></div><div><h1>Tervetuloa, {displayName}!</h1><p>{profile?.role==="admin" || profile?.role==="toimitusjohtaja"?"Hayes Auto · Toimitusjohtaja":profile?.role==="vara_toimitusjohtaja"?"Hayes Auto · Vara-toimitusjohtaja":profile?.role==="kokenut"?"Hayes Auto · Kokenut":profile?.role==="harjoittelija"?"Hayes Auto · Harjoittelija":"Hayes Auto · Mekaanikko"} · {profile?.character_name || "Pelihahmoa ei asetettu"}</p></div></div><div className="stats-grid"><Stat label="Laskutukset" value={money(own.reduce((s,x)=>s+Number(x.amount||0),0))} icon={FileText}/><Stat label="Maksettava palkka" value={money(ownSalaryTotal)} icon={CircleDollarSign}/><Stat label="Omat laskutukset" value={own.length} icon={ClipboardList}/></div><div className="weekly-target-card"><div className="weekly-target-heading"><span>Viikkoraja</span><strong>{weeklyTarget>0?Math.round(weeklyProgress):0} %</strong></div><div className="weekly-target-track"><div className="weekly-target-fill" style={{width:`${Math.min(100,Math.max(0,weeklyProgress))}%`}}/></div><div className="weekly-target-amount"><b>{compactMoney(ownWeekGrossTotal)} / {compactMoney(weeklyTarget)}</b><span>Tämän viikon laskutukset</span></div></div><div className="action-row"><button className="primary" onClick={()=>setShowInvoice(true)}><Plus size={17}/> Kirjaa laskutus</button><button className="secondary" onClick={()=>setPage("profile")}><Settings size={16}/> Oma profiili</button></div></section><div className="content-grid"><section className="panel"><PanelTitle icon={Bell} title="Ilmoitukset"/>{notices.length?notices.slice(0,5).map(n=><div className="notice-card homepage-notice" key={n.id}><b>{n.title}</b><p>{n.body}</p><span>{n.author_name||"Hayes Auto"} · {dateFi(n.created_at)}</span></div>):<Empty text="Ei uusia ilmoituksia."/>}</section><section className="panel"><PanelTitle icon={Activity} title="Viimeisimmät laskutukset" action="Näytä kaikki" onAction={()=>setPage("invoices")}/><InvoiceRows items={own.slice(0,6)} onDelete={deleteInvoice} gross/></section><section className="panel"><PanelTitle icon={ChartNoAxesCombined} title="Viikon laskuttajat"/>{ranking.length?ranking.slice(0,8).map((r,i)=><div className="rank-row" key={r.name+i}><b className="rank-number">#{i+1}</b><div className="rank-avatar">{r.name.slice(0,1)}</div><div className="rank-name"><b>{r.name}</b><span>{r.count} laskua</span></div><strong>{money(r.total)}</strong></div>):<Empty text="Tällä viikolla ei ole vielä laskutuksia."/ >}</section></div></>}
