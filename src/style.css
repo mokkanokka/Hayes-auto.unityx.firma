@@ -244,3 +244,15 @@ body{background:#050607}
   width: 0;
   height: 0;
 }
+
+
+/* Editable service catalog for executives */
+.catalog-admin{margin-top:26px;padding-top:20px;border-top:1px solid #29313b}
+.catalog-admin h3{font-size:15px;margin:0 0 7px}
+.catalog-admin>.muted{font-size:11px;line-height:1.6;margin-bottom:15px}
+.catalog-edit-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.55fr) auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #222a33}
+.catalog-edit-row input,.catalog-add input{min-width:0;width:100%;padding:9px 10px;background:#090c10;border:1px solid #303945;border-radius:5px;color:#edf3fa;font-size:12px}
+.catalog-edit-row input:focus,.catalog-add input:focus{outline:none;border-color:#398bff;box-shadow:0 0 0 3px #398bff20}
+.catalog-add{margin-top:18px;padding:14px;background:#0b0f14;border:1px solid #252e39;border-radius:5px}
+.catalog-add button{margin-top:3px}
+@media(max-width:520px){.catalog-edit-row{grid-template-columns:minmax(0,1fr) minmax(80px,.65fr)}.catalog-edit-row button{width:100%}.catalog-add{padding:11px}}
