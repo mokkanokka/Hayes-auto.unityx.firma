@@ -3,7 +3,7 @@ import {
   Activity, BadgeCheck, Bell, CarFront, ChartNoAxesCombined, Check,
   ChevronDown, CircleDollarSign, ClipboardList, Clock3, FileText,
   Home, LogOut, Menu, Plus, Search, Settings, ShieldCheck, UserRound,
-  Users, X, XCircle, Trash2, Save
+  Users, X, XCircle, Trash2, Save, CalendarDays, TrendingUp, SlidersHorizontal
 } from "lucide-react";
 import { isConfigured, supabase } from "./supabase";
 
@@ -49,6 +49,11 @@ function App() {
   const [newServicePrice, setNewServicePrice] = useState("");
   const [applyText, setApplyText] = useState("");
   const cursorGlowRef = useRef(null);
+
+  useEffect(() => { localStorage.setItem("hayes-theme",theme); },[theme]);
+  useEffect(() => { localStorage.setItem("hayes-dashboard-order",JSON.stringify(dashboardOrder)); },[dashboardOrder]);
+  useEffect(() => { if(!session?.user?.id)return; try { const raw=localStorage.getItem("hayes-draft-"+session.user.id); if(raw){const d=JSON.parse(raw); if(d.form)setForm(prev=>({...prev,...d.form})); if(typeof d.applyText==="string")setApplyText(d.applyText); } } catch{} },[session?.user?.id]);
+  useEffect(() => { if(!session?.user?.id)return; const timer=setTimeout(()=>{localStorage.setItem("hayes-draft-"+session.user.id,JSON.stringify({form,applyText}));setDraftSaved(true);},700); return ()=>clearTimeout(timer); },[form,applyText,session?.user?.id]);
 
   useEffect(() => {
     const glow = cursorGlowRef.current;
@@ -428,7 +433,7 @@ function App() {
     </aside>
     <main className="main">
       <header className="topbar"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><div><span className="eyebrow">HAYES AUTO / PORTAALI</span><h2>{nav.find(n=>n[0]===page)?.[1] || "Etusivu"}</h2></div><div className="top-actions"><button className="icon-btn" title="Hae koko sivustolta" onClick={()=>setGlobalSearchOpen(true)}><Search size={17}/></button><button className="icon-btn" title="Vaihda teemaa" onClick={()=>setTheme(theme==="dark"?"light":"dark")}><span style={{fontSize:15}}>{theme==="dark"?"☀":"☾"}</span></button>{isAdmin&&<button className={`mode-switch ${viewMode==="admin"?"admin-mode":""}`} onClick={()=>{setViewMode(viewMode==="employee"?"admin":"employee");setPage("home");}}><ShieldCheck size={15}/>{viewMode==="employee"?"Hallinta":"Työntekijä"}</button>}<span className="online-dot"/> <span className="muted">Kirjautunut</span><div className="avatar">{displayName.slice(0,1).toUpperCase()}</div></div></header>
-      {notice&&<div className="toast" onClick={()=>setNotice("")}>{notice}<X size={15}/></div>}
+      {notice&&<div className="toast" onClick={()=>setNotice("")}>{notice}<X size={15}/></div>}{globalSearchOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setGlobalSearchOpen(false)}}><div className="modal global-search-modal"><div className="modal-head"><div><span className="eyebrow">HAYES AUTO</span><h2>Haku koko sivustolta</h2></div><button className="icon-btn" onClick={()=>setGlobalSearchOpen(false)}><X/></button></div><div className="searchbox"><Search size={16}/><input autoFocus value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} placeholder="Hae laskuja, työntekijöitä ja ilmoituksia…"/></div><div className="global-search-results">{globalResults.length?globalResults.map((r,i)=><button key={r.type+i} onClick={()=>{setPage(r.page);setGlobalSearchOpen(false);setGlobalSearch("");}}><small>{r.type}</small><b>{r.title}</b><span>{r.sub}</span></button>):<p className="muted">{globalQuery?"Ei hakutuloksia.":"Kirjoita hakusana aloittaaksesi."}</p>}</div></div></div>}
       {!approved && page!=="prices" && page!=="apply" ? <section className="panel pending-panel"><div className="pending-icon"><Clock3/></div><h2>{profile?.application_status==="pending"?"Hakemuksesi odottaa käsittelyä":"Et ole vielä saanut käyttöoikeutta"}</h2><p>{profile?.application_status==="pending"?"Ylläpitäjät käsittelevät hakemuksesi. Saat käyttöoikeuden, kun hakemus hyväksytään.":"Lähetä käyttöoikeushakemus Hayes Auton ylläpitäjille. Pääset käyttämään laskutusjärjestelmää hyväksynnän jälkeen."}</p><button className="secondary" onClick={()=>setPage("apply")}>Avaa hakemus</button></section> :
       <>
       {page==="statistics"&&isAdmin&&(()=>{
@@ -565,6 +570,8 @@ function App() {
           </div>
 
           <div className="stats-feature-grid">
+            <section className="panel stats-feature"><PanelTitle icon={CalendarDays} title="Viikkoraportti"/><p className="muted">Kuluvan viikon vertailu edelliseen viikkoon.</p><div className="revenue-compare"><div><span>Tämä viikko · {thisWeek.length} laskua</span><strong>{money(thisWeekTotal)}</strong></div><div><span>Edellinen viikko · {lastWeek.length} laskua</span><strong>{money(lastWeekTotal)}</strong></div><div className="revenue-change"><span>Muutos</span><strong>{lastWeekTotal?((thisWeekTotal-lastWeekTotal)/lastWeekTotal*100).toFixed(1).replace(".",",")+" %":"—"}</strong></div></div></section>
+            <section className="panel stats-feature"><PanelTitle icon={TrendingUp} title="Kuukauden myyntiennuste"/><p className="muted">Arvio tämän kuun tähänastisen päiväkeskiarvon perusteella.</p><div className="weekly-employee-total">{money(forecast)}</div><span className="muted">Toteutunut tähän mennessä: {money(monthSales)} · {now.getDate()}/{daysInMonth} päivää</span></section>
             <section className="panel stats-feature weekly-employee-panel"><PanelTitle icon={BadgeCheck} title="Viikon työntekijä"/><p className="muted">Kuluvan viikon suurin laskuttaja.</p>
               {weeklyEmployee?<><div className="weekly-employee-name">{weeklyEmployee.name}</div><div className="weekly-employee-total">{money(weeklyEmployee.gross)}</div><span className="muted">{weeklyEmployee.count} laskutusta tällä viikolla</span></>:<Empty text="Tällä viikolla ei ole vielä laskutuksia."/>}
             </section>
