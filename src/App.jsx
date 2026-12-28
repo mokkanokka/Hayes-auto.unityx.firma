@@ -36,6 +36,7 @@ function App() {
   const [search, setSearch] = useState("");
   const [statsPeriod, setStatsPeriod] = useState("30d");
   const [form, setForm] = useState({ character_name:"", vehicle:"", work:"", amount:"" });
+  const [serviceQuantities, setServiceQuantities] = useState({});
   const [applyText, setApplyText] = useState("");
   const cursorGlowRef = useRef(null);
 
@@ -164,14 +165,21 @@ function App() {
   async function createInvoice(e) {
     e.preventDefault();
     if (!profile?.character_name) return setNotice("Tallenna ensin pelihahmosi nimi profiiliin.");
-    const amount = Number(form.amount);
-    if (!form.work.trim() || !Number.isFinite(amount) || amount <= 0) return setNotice("Tarkista työn kuvaus ja summa.");
+    const services = [["Tappiviri",165000],["Alavalot",20000],["Xenon",8000],["Ulkoiset",6000],["Värinvaihto",4000],["NOS",3000]];
+    const selected = services.filter(([name])=>Number(serviceQuantities[name]||0)>0);
+    if (selected.some(([name])=>!Number.isInteger(Number(serviceQuantities[name]))||Number(serviceQuantities[name])<0)) return setNotice("Tarkista palveluiden kappalemäärät.");
+    const serviceTotal = selected.reduce((sum,[name,price])=>sum+price*Number(serviceQuantities[name]),0);
+    const extra = Number(form.amount||0);
+    const amount = serviceTotal + extra;
+    if ((!form.work.trim() && !selected.length) || !Number.isFinite(extra) || extra<0 || amount<=0) return setNotice("Valitse vähintään yksi palvelu tai lisää työn kuvaus ja lisäveloitus.");
+    const serviceDescription = selected.map(([name])=>name+" x"+Number(serviceQuantities[name])).join(", ");
+    const workDescription = [serviceDescription,form.work.trim()].filter(Boolean).join(" · ") || "Hinnaston mukaiset palvelut";
     const {error} = await supabase.from("invoices").insert({
       created_by:session.user.id, employee_name:profile.discord_name || session.user.user_metadata?.full_name || "Työntekijä",
-      character_name:profile.character_name, vehicle:form.vehicle.trim(), work:form.work.trim(), amount
+      character_name:profile.character_name, vehicle:form.vehicle.trim(), work:workDescription, amount
     });
     if (error) return setNotice(error.message);
-    setShowInvoice(false); setForm({character_name:"",vehicle:"",work:"",amount:""});
+    setShowInvoice(false); setForm({character_name:"",vehicle:"",work:"",amount:""}); setServiceQuantities({});
     setNotice("Laskutus kirjattu."); loadData();
   }
 
@@ -318,7 +326,7 @@ function App() {
       }
       
     </main>
-    {showInvoice&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowInvoice(false)}}><div className="modal"><div className="modal-head"><div><span className="eyebrow">HAYES AUTO</span><h2>Uusi laskutus</h2></div><button className="icon-btn" onClick={()=>setShowInvoice(false)}><X/></button></div><form className="form" onSubmit={createInvoice}><div className="autofill"><BadgeCheck size={17}/><div><b>{profile?.character_name||"Pelihahmo puuttuu"}</b><span>Pelihahmo lisätään automaattisesti profiilistasi.</span></div></div><label>Ajoneuvo<input value={form.vehicle} onChange={e=>setForm({...form,vehicle:e.target.value})} placeholder="Esim. Nissan Skyline R34"/></label><p className="hint tax-hint">Verot -35 % vähennetään automaattisesti. Työntekijän provisio lasketaan jäljelle jäävästä 65 prosentista.</p><label>Mitä ajoneuvolle tehtiin?<textarea required rows="4" value={form.work} onChange={e=>setForm({...form,work:e.target.value})} placeholder="Esim. Värinvaihto, moottoripäivitys…"/></label><label>Laskun summa (€)<input required type="number" min="1" step="1" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="25000"/></label><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setShowInvoice(false)}>Peruuta</button><button className="primary"><Plus size={16}/> Tallenna laskutus</button></div></form></div></div>}
+    {showInvoice&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowInvoice(false)}}><div className="modal"><div className="modal-head"><div><span className="eyebrow">HAYES AUTO</span><h2>Uusi laskutus</h2></div><button className="icon-btn" onClick={()=>setShowInvoice(false)}><X/></button></div><form className="form" onSubmit={createInvoice}><div className="autofill"><BadgeCheck size={17}/><div><b>{profile?.character_name||"Pelihahmo puuttuu"}</b><span>Pelihahmo lisätään automaattisesti profiilistasi.</span></div></div><label>Ajoneuvo<input value={form.vehicle} onChange={e=>setForm({...form,vehicle:e.target.value})} placeholder="Esim. Nissan Skyline R34"/></label><p className="hint tax-hint">Verot -35 % vähennetään automaattisesti. Työntekijän provisio lasketaan jäljelle jäävästä 65 prosentista.</p><div className="invoice-service-picker"><div className="invoice-service-heading"><b>Valitse asennetut palvelut</b><span>Syötä määrä jokaiseen valittuun palveluun.</span></div>{[["Tappiviri",165000],["Alavalot",20000],["Xenon",8000],["Ulkoiset",6000],["Värinvaihto",4000],["NOS",3000]].map(([name,price])=><div className="invoice-service-row" key={name}><div><b>{name}</b><span>{money(price)} / kpl</span></div><input aria-label={name+" kappalemäärä"} type="number" min="0" step="1" value={serviceQuantities[name]??""} onChange={e=>setServiceQuantities(prev=>({...prev,[name]:e.target.value}))} placeholder="0"/></div>)}<div className="invoice-service-total"><span>Valitut palvelut yhteensä</span><strong>{money([["Tappiviri",165000],["Alavalot",20000],["Xenon",8000],["Ulkoiset",6000],["Värinvaihto",4000],["NOS",3000]].reduce((sum,[name,price])=>sum+price*Math.max(0,Number(serviceQuantities[name]||0)),0))}</strong></div></div><label>Lisätiedot työstä (valinnainen)<textarea rows="3" value={form.work} onChange={e=>setForm({...form,work:e.target.value})} placeholder="Esim. lisätietoja tehdystä työstä…"/></label><label>Lisäveloitus (€) – valinnainen<input type="number" min="0" step="1" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="0"/></label><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setShowInvoice(false)}>Peruuta</button><button className="primary"><Plus size={16}/> Tallenna laskutus</button></div></form></div></div>}
     {showLoginSuccess&&<div className={`login-success-backdrop ${loginSuccessClosing?"is-closing":""}`}><div className="login-success-card"><div className="login-success-icon"><BadgeCheck size={34}/></div><h1>Kirjautuminen onnistui!</h1><p>Tervetuloa orjuuteen</p><div className="login-success-progress"><span/></div></div></div>}
   </div>;
 }
