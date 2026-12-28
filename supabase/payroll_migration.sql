@@ -42,12 +42,12 @@ create or replace function public.is_hayes_admin()
 returns boolean
 language sql stable security definer
 set search_path = public
-as $
+as $$
   select exists (
     select 1 from public.profiles
     where id = auth.uid() and role in ('admin','toimitusjohtaja')
   );
-$;
+$$;
 
 create or replace function public.is_hayes_ceo()
 returns boolean
