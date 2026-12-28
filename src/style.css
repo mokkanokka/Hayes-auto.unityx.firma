@@ -116,7 +116,7 @@ body{background:#050607}
 .toast{border-color:#28558a}
 
 /* Soft blue water-like cursor glow */
-.cursor-water-glow{position:fixed;z-index:0;top:0;left:0;width:320px;height:320px;border-radius:50%;pointer-events:none;opacity:0;transform:translate3d(-500px,-500px,0);transition:opacity .28s ease,transform .11s ease-out;background:radial-gradient(circle,rgba(35,125,255,.19) 0%,rgba(28,105,225,.11) 28%,rgba(20,80,190,.045) 52%,transparent 72%);filter:blur(13px);mix-blend-mode:screen}
+.cursor-water-glow{position:fixed;z-index:2;top:0;left:0;width:320px;height:320px;border-radius:50%;pointer-events:none;opacity:0;transform:translate3d(-500px,-500px,0);transition:opacity .28s ease,transform .11s ease-out;background:radial-gradient(circle,rgba(35,125,255,.25) 0%,rgba(28,105,225,.15) 30%,rgba(20,80,190,.07) 55%,transparent 74%);filter:blur(13px);mix-blend-mode:screen}
 .app-shell{position:relative;isolation:isolate}
 .app-shell>.cursor-water-glow{z-index:0}
 .app-shell>.sidebar,.app-shell>.main{position:relative;z-index:1}
