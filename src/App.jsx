@@ -142,8 +142,9 @@ function App() {
     setInvoices(allInvoices);
     setNotices(n || []);
     if (p?.role === "admin" || p?.role === "toimitusjohtaja" || uid === "0f11ae56-bc1f-4607-9ac5-a1072ccd71db") {
-      const {data:logs} = await supabase.from("activity_logs").select("*").order("created_at",{ascending:false}).limit(150);
+      const {data:logs,error:logsError} = await supabase.from("activity_logs").select("*").order("created_at",{ascending:false}).limit(150);
       setActivityLogs(logs || []);
+      if(logsError) setNotice("Toimintalokin lataus epäonnistui: "+logsError.message);
     }
     if (catalogError) setNotice("Hinnaston lataus epäonnistui. Suorita ensin hinnaston SQL-migraatio: "+catalogError.message);
     setServiceCatalog(catalog || []);
@@ -219,9 +220,16 @@ function App() {
   }
 
   async function logActivity(action, details) {
-    const entry={user_id:session.user.id,actor_name:displayName,action,details:String(details||"").slice(0,500)};
+    if(!session?.user?.id) return false;
+    const entry={user_id:session.user.id,actor_name:displayName||profile?.discord_name||profile?.character_name||"Työntekijä",action,details:String(details||"").slice(0,500)};
     const {data,error}=await supabase.from("activity_logs").insert(entry).select().single();
-    if(!error&&data)setActivityLogs(prev=>[data,...prev].slice(0,150));
+    if(error) {
+      console.error("Toimintalokin tallennus epäonnistui:",error);
+      setNotice("Muutos tallennettiin, mutta toimintalokin tallennus epäonnistui: "+error.message);
+      return false;
+    }
+    if(data) setActivityLogs(prev=>[data,...prev].slice(0,150));
+    return true;
   }
 
   async function deleteInvoice(id) {
@@ -280,7 +288,13 @@ function App() {
     if(!name||!Number.isFinite(price)||price<0) return setNotice("Tarkista palvelun nimi ja hinta.");
     const {data,error}=await supabase.from("service_catalog").update({name,price}).eq("id",id).select().single();
     if(error) return setNotice("Hinnan tallennus epäonnistui: "+error.message);
-    setServiceCatalog(prev=>prev.map(x=>x.id===id?data:x)); await logActivity("Hinnastoa muokattu",`${name} · ${money(price)}`); setNotice("Hinnasto päivitetty.");
+    const previous=serviceCatalog.find(x=>x.id===id);
+    setServiceCatalog(prev=>prev.map(x=>x.id===id?data:x));
+    const changes=[];
+    if(previous&&previous.name!==name) changes.push(`Nimi: ${previous.name} → ${name}`);
+    if(previous&&Number(previous.price)!==price) changes.push(`Hinta: ${money(previous.price)} → ${money(price)}`);
+    const logged=await logActivity("Hinnastoa muokattu",`${name} · ${changes.join(" · ")||"Palvelun tiedot tallennettu"}`);
+    if(logged) setNotice("Hinnasto päivitetty.");
   }
 
   async function deactivateCatalogService(id) {
@@ -295,7 +309,7 @@ function App() {
     if (rows.some(x=>!Number.isFinite(x.minimum_amount)||x.minimum_amount<0)) return setNotice("Tarkista viikkorajojen summat.");
     const {error} = await supabase.from("weekly_target_settings").upsert(rows,{onConflict:"role_key"});
     if (error) return setNotice("Viikkorajojen tallennus epäonnistui: "+error.message);
-    await logActivity("Viikkorajat päivitetty","Työntekijöiden viikkolaskutuksen minimirajoja muutettu."); setNotice("Viikkolaskutuksen minimirajat tallennettu.");
+    const logged=await logActivity("Viikkorajat päivitetty","Työntekijöiden viikkolaskutuksen minimirajoja muutettu."); if(logged) setNotice("Viikkolaskutuksen minimirajat tallennettu.");
   }
 
   async function decideApplication(id, userId, status) {
