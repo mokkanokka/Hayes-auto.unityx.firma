@@ -201,22 +201,27 @@ function App() {
       .select("id,status").eq("user_id",session.user.id)
       .order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(lookupError) return setNotice("Aiemman hakemuksen tarkistus epäonnistui: "+lookupError.message);
-    let error=null;
-    if(previous) {
-      // Jos profiili on hylätty/potkittu, vanha pending-hakemus ei saa estää uutta hakemusta.
-      if(previous.status==="pending" && profile?.application_status!=="rejected") return setNotice("Sinulla on jo hakemus käsittelyssä.");
-      const result=await supabase.from("applications").update({
-        message,status:"pending",reviewed_at:null,created_at:new Date().toISOString()
-      }).eq("id",previous.id);
-      error=result.error;
-    } else {
-      const result=await supabase.from("applications").insert({user_id:session.user.id,message});
-      error=result.error;
+    // Älä muokkaa vanhaa hakemusriviä: jokainen uusi hakemus tallennetaan omana rivinään.
+    // Näin aiempi hylätty hakemus säilyy historiassa eikä päivitysoikeus estä uutta hakemusta.
+    if(previous?.status==="pending" && profile?.application_status!=="rejected") {
+      return setNotice("Sinulla on jo hakemus käsittelyssä.");
     }
+    const {error}=await supabase.from("applications").insert({
+      user_id:session.user.id,
+      message,
+      status:"pending"
+    });
     if(error) return setNotice("Hakemuksen lähetys epäonnistui: "+error.message);
-    setProfile({...profile, application_status:"pending"});
+    const updatedProfile={...profile,application_status:"pending"};
+    setProfile(updatedProfile);
     setApplyText("");
     setNotice("Uusi hakemus lähetetty ylläpitäjille.");
+    if(session?.user?.id) {
+      const {data:ownApplications}=await supabase.from("applications").select("*").eq("user_id",session.user.id).order("created_at",{ascending:false});
+      if(ownApplications) {
+        setApplications(current=>ownApplications.map(a=>({...a,profiles:{discord_name:displayName,character_name:updatedProfile?.character_name}})));
+      }
+    }
   }
 
   async function createInvoice(e) {
