@@ -29,6 +29,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
+  const [showLoginSuccess, setShowLoginSuccess] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState({ character_name:"", vehicle:"", work:"", amount:"" });
@@ -52,6 +53,12 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (!showLoginSuccess) return;
+    const timeout = setTimeout(() => setShowLoginSuccess(false), 2000);
+    return () => clearTimeout(timeout);
+  }, [showLoginSuccess]);
+
+  useEffect(() => {
     if (!notice) return;
     const timeout = setTimeout(() => setNotice(""), 2500);
     return () => clearTimeout(timeout);
@@ -60,7 +67,10 @@ function App() {
   useEffect(() => {
     if (!isConfigured) { setLoading(false); return; }
     supabase.auth.getSession().then(({data}) => setSession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    const { data: listener } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (event === "SIGNED_IN") setShowLoginSuccess(true);
+    });
     return () => listener.subscription.unsubscribe();
   }, []);
 
@@ -254,6 +264,7 @@ function App() {
       
     </main>
     {showInvoice&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowInvoice(false)}}><div className="modal"><div className="modal-head"><div><span className="eyebrow">HAYES AUTO</span><h2>Uusi laskutus</h2></div><button className="icon-btn" onClick={()=>setShowInvoice(false)}><X/></button></div><form className="form" onSubmit={createInvoice}><div className="autofill"><BadgeCheck size={17}/><div><b>{profile?.character_name||"Pelihahmo puuttuu"}</b><span>Pelihahmo lisätään automaattisesti profiilistasi.</span></div></div><label>Ajoneuvo<input value={form.vehicle} onChange={e=>setForm({...form,vehicle:e.target.value})} placeholder="Esim. Nissan Skyline R34"/></label><p className="hint tax-hint">Verot -35 % vähennetään automaattisesti. Työntekijän provisio lasketaan jäljelle jäävästä 65 prosentista.</p><label>Mitä ajoneuvolle tehtiin?<textarea required rows="4" value={form.work} onChange={e=>setForm({...form,work:e.target.value})} placeholder="Esim. Värinvaihto, moottoripäivitys…"/></label><label>Laskun summa (€)<input required type="number" min="1" step="1" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="25000"/></label><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setShowInvoice(false)}>Peruuta</button><button className="primary"><Plus size={16}/> Tallenna laskutus</button></div></form></div></div>}
+    {showLoginSuccess&&<div className="login-success-backdrop"><div className="login-success-card"><div className="login-success-icon"><BadgeCheck size={34}/></div><h1>Kirjautuminen onnistui!</h1><p>Tervetuloa orjuuteen</p><div className="login-success-progress"><span/></div></div></div>}
   </div>;
 }
 
