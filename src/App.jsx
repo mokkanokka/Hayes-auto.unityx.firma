@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, BadgeCheck, Bell, CarFront, ChartNoAxesCombined, Check,
   ChevronDown, CircleDollarSign, ClipboardList, Clock3, FileText,
@@ -33,6 +33,23 @@ function App() {
   const [search, setSearch] = useState("");
   const [form, setForm] = useState({ character_name:"", vehicle:"", work:"", amount:"" });
   const [applyText, setApplyText] = useState("");
+  const cursorGlowRef = useRef(null);
+
+  useEffect(() => {
+    const glow = cursorGlowRef.current;
+    if (!glow) return;
+    const move = (event) => {
+      glow.style.transform = `translate3d(${event.clientX - 160}px, ${event.clientY - 160}px, 0)`;
+      glow.style.opacity = "1";
+    };
+    const leave = () => { glow.style.opacity = "0"; };
+    window.addEventListener("pointermove", move, {passive:true});
+    document.addEventListener("pointerleave", leave);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerleave", leave);
+    };
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -208,6 +225,7 @@ function App() {
   ];
 
   return <div className={`app-shell ${viewMode==="admin"&&isAdmin?"admin-layout":"employee-layout"}`}>
+    <div ref={cursorGlowRef} className="cursor-water-glow" aria-hidden="true"/>
     <aside className={`sidebar ${viewMode==="admin"&&isAdmin?"admin-sidebar":""} ${mobileNav?"open":""}`}>
       <div className="brand"><div className="brand-mark small"><CarFront/></div><div><b>HAYES AUTO</b><span>{viewMode==="admin"&&isAdmin?"HALLINTAKESKUS":"MEKAANIKON PORTAALI"}</span></div></div>
       <div className="nav-label">{viewMode==="admin"&&isAdmin?"HALLINTO":"TYÖPÖYTÄ"}</div>
