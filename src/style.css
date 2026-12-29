@@ -518,19 +518,19 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .view-switch-option{
   position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;
   min-height:32px;padding:0 12px;border:1px solid transparent;border-radius:8px;
-  background:transparent;color:#9299a3;font-size:11px;font-weight:750;
+  background:transparent;color:#aab6c5;font-size:11px;font-weight:750;
   letter-spacing:.1px;white-space:nowrap;cursor:pointer;
   transition:background .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
 }
 .view-switch-option:hover:not(.active){background:#252a30;color:#e0e5eb}
 .view-switch-option.active{
-  color:#10170b;background:linear-gradient(180deg,#b9f45a,#8ed52e);
-  border-color:#c5ff68;box-shadow:0 0 0 2px #a5e94a22,0 2px 9px #8fce3638;
+  color:#ffffff;background:linear-gradient(180deg,#4ca3ff,#2376d2);
+  border-color:#69b7ff;box-shadow:0 0 0 2px #398bff24,0 2px 9px #2376d255;
 }
 .view-switch-indicator{
   width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35;flex:0 0 auto;
 }
-.view-switch-option.active .view-switch-indicator{opacity:1;box-shadow:0 0 7px #315d0c}
+.view-switch-option.active .view-switch-indicator{opacity:1;box-shadow:0 0 7px #d9efff}
 .view-switch-option:focus-visible{outline:2px solid #c5ff68;outline-offset:3px}
 .top-actions .view-switch{margin:0 2px}
 @media(max-width:700px){
