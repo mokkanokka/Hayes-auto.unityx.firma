@@ -723,3 +723,24 @@ button:disabled{cursor:not-allowed;opacity:.55}
 /* Old raffle removal is only shown in management view */
 .raffle-delete-button{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(226,95,95,.35)!important;background:rgba(160,45,45,.10)!important;color:#f08b8b!important;border-radius:9px;padding:10px 13px;font-weight:650;cursor:pointer}
 .raffle-delete-button:hover:not(:disabled){background:rgba(180,50,50,.2)!important;border-color:rgba(235,105,105,.65)!important}
+
+
+/* Pidempi jännitysvaihe ennen voittajan paljastamista */
+.raffle-draw-animation{min-height:390px;gap:13px}
+.raffle-ball{animation:raffleSuspenseBall 5.2s cubic-bezier(.18,.72,.22,1) both}
+.raffle-ball span{min-width:60px;min-height:42px;display:grid;place-items:center;font-size:25px;letter-spacing:.04em}
+.raffle-suspense-title{color:#8fc5ff;font-size:17px;letter-spacing:.2em;text-shadow:0 0 18px #398bff99;animation:raffleSuspensePulse 1s ease-in-out infinite alternate}
+.raffle-suspense-text{color:#aabbd1;font-size:13px;font-weight:650;letter-spacing:.04em;text-align:center;animation:raffleSuspensePulse 1.15s ease-in-out infinite alternate}
+@keyframes raffleSuspenseBall{
+  0%{top:-112px;transform:translateX(-50%) rotate(-240deg) scale(.55);opacity:0}
+  10%{opacity:1}
+  28%{top:96px;transform:translateX(-50%) rotate(360deg) scale(1.08)}
+  38%{top:65px;transform:translateX(-50%) rotate(520deg) scale(.96)}
+  49%{top:76px;transform:translateX(-50%) rotate(690deg) scale(1)}
+  58%{top:76px;transform:translateX(-50%) rotate(860deg) scale(1.04)}
+  67%{top:76px;transform:translateX(-50%) rotate(1040deg) scale(.98)}
+  76%{top:76px;transform:translateX(-50%) rotate(1220deg) scale(1.02)}
+  88%,100%{top:76px;transform:translateX(-50%) rotate(1440deg) scale(1)}
+}
+@keyframes raffleSuspensePulse{from{opacity:.55;transform:scale(.98)}to{opacity:1;transform:scale(1.025)}}
+@media(max-width:560px){.raffle-draw-animation{min-height:360px}}
