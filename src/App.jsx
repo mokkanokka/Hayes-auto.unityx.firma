@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, BadgeCheck, Bell, CarFront, ChartNoAxesCombined, Check,
+  Activity, BadgeCheck, Bell, CarFront, ChartNoAxesCombined, Check, Ticket, Trophy, Shuffle,
   ChevronDown, CircleDollarSign, ClipboardList, Clock3, FileText,
   Home, LogOut, Menu, Plus, Search, Settings, ShieldCheck, UserRound,
   Users, X, XCircle, Trash2, Save, CalendarDays, TrendingUp, SlidersHorizontal
@@ -31,6 +31,14 @@ function App() {
   const [notices, setNotices] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
   const [payrollPayments, setPayrollPayments] = useState([]);
+  const [raffles,setRaffles]=useState([]);
+  const [raffleEntries,setRaffleEntries]=useState([]);
+  const [newRaffleTitle,setNewRaffleTitle]=useState("");
+  const [newRaffleEndDate,setNewRaffleEndDate]=useState("");
+  const [raffleBuyerName,setRaffleBuyerName]=useState("");
+  const [raffleTicketCount,setRaffleTicketCount]=useState("1");
+  const [selectedRaffleId,setSelectedRaffleId]=useState("");
+  const [raffleBusy,setRaffleBusy]=useState(false);
   const [expandedPayroll, setExpandedPayroll] = useState({});
   const [salaryDialogEmployee, setSalaryDialogEmployee] = useState(null);
   const [salaryDialogAmount, setSalaryDialogAmount] = useState("");
@@ -205,6 +213,17 @@ function App() {
       setEmployees(e || []);
       setPayrollPayments(payments || []);
       if(paymentsError) setNotice("Palkanmaksujen lataus epäonnistui: "+paymentsError.message);
+    }
+    if(["admin","toimitusjohtaja","vara_toimitusjohtaja"].includes(p?.role)||uid==="0f11ae56-bc1f-4607-9ac5-a1072ccd71db"){
+      const [{data:raffleData,error:raffleError},{data:entryData,error:entryError}]=await Promise.all([
+        supabase.from("raffles").select("*").order("created_at",{ascending:false}),
+        supabase.from("raffle_entries").select("*").order("created_at",{ascending:false})
+      ]);
+      if(raffleError)setNotice("Arvontojen lataus epäonnistui. Suorita arvontojen SQL-migraatio: "+raffleError.message);
+      if(entryError)setNotice("Arpaostosten lataus epäonnistui: "+entryError.message);
+      setRaffles(raffleData||[]);
+      setRaffleEntries(entryData||[]);
+      if(raffleData?.length&&!selectedRaffleId)setSelectedRaffleId(raffleData[0].id);
     }
     setLoading(false);
     if (pendingLoginSuccess) {
