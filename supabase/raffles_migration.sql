@@ -29,6 +29,7 @@ create table if not exists public.raffles (
 );
 
 alter table public.raffles add column if not exists sales_closed boolean not null default false;
+alter table public.raffles add column if not exists ticket_price numeric(12,2) not null default 0 check (ticket_price >= 0);
 
 create table if not exists public.raffle_entries (
   id uuid primary key default gen_random_uuid(),
@@ -92,6 +93,45 @@ $$;
 drop trigger if exists hayes_raffle_entry_guard on public.raffle_entries;
 create trigger hayes_raffle_entry_guard before insert or update on public.raffle_entries
 for each row execute function public.guard_hayes_raffle_entry();
+
+create or replace function public.add_hayes_raffle_entry(
+  p_raffle_id uuid,
+  p_buyer_discord_name text,
+  p_ticket_count integer
+)
+returns public.raffle_entries
+language plpgsql
+security definer
+set search_path=public
+as $
+declare
+  v_raffle public.raffles;
+  v_entry public.raffle_entries;
+begin
+  if not public.is_hayes_approved_worker() then
+    raise exception 'Vain hyväksytyt työntekijät voivat kirjata arpaostoksia.';
+  end if;
+  if p_buyer_discord_name is null or length(trim(p_buyer_discord_name)) not between 1 and 100 then
+    raise exception 'Anna ostajan Discord-nimi (1–100 merkkiä).';
+  end if;
+  if p_ticket_count is null or p_ticket_count not between 1 and 100000 then
+    raise exception 'Arpojen määrän pitää olla 1–100 000.';
+  end if;
+  select * into v_raffle from public.raffles where id=p_raffle_id for update;
+  if not found then raise exception 'Arvontaa ei löytynyt.'; end if;
+  if v_raffle.ticket_price <= 0 then raise exception 'Arvonnalle ei ole määritetty arvan hintaa.'; end if;
+  if v_raffle.winner_entry_id is not null then raise exception 'Arvonta on jo suoritettu.'; end if;
+  if v_raffle.sales_closed or current_date>v_raffle.sales_end_date then
+    raise exception 'Arpojen myynti on päättynyt.';
+  end if;
+  insert into public.raffle_entries(raffle_id,buyer_discord_name,ticket_count,created_by)
+  values(p_raffle_id,trim(p_buyer_discord_name),p_ticket_count,auth.uid())
+  returning * into v_entry;
+  return v_entry;
+end;
+$;
+
+grant execute on function public.add_hayes_raffle_entry(uuid,text,integer) to authenticated;
 
 create or replace function public.close_hayes_raffle_sales(p_raffle_id uuid)
 returns boolean language plpgsql security definer set search_path=public
