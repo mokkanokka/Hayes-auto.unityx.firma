@@ -67,6 +67,10 @@ function App() {
   const [showInvoice, setShowInvoice] = useState(false);
   const [search, setSearch] = useState("");
   const [statsPeriod, setStatsPeriod] = useState("30d");
+  const [activityMonth,setActivityMonth] = useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
+  const [activityEmployee,setActivityEmployee] = useState("all");
+  const [activitySelectedDay,setActivitySelectedDay] = useState("");
+
   const [theme,setTheme] = useState(()=>localStorage.getItem("hayes-theme")||"dark");
   const [globalSearchOpen,setGlobalSearchOpen] = useState(false);
   const [globalSearch,setGlobalSearch] = useState("");
@@ -743,6 +747,32 @@ function App() {
           acc[key].total+=Number(x.amount||0);acc[key].count++;
           return acc;
         },{})).sort((a,b)=>b.total-a.total)[0];
+
+        // Kuukausikalenteri perustuu laskujen luontiaikoihin ja päivittyy automaattisesti laskutusten mukana.
+        const activityYear=activityMonth.getFullYear(),activityMonthIndex=activityMonth.getMonth();
+        const activityMonthStart=new Date(activityYear,activityMonthIndex,1);
+        const activityDaysInMonth=new Date(activityYear,activityMonthIndex+1,0).getDate();
+        const activityLeadingDays=(activityMonthStart.getDay()+6)%7;
+        const activityPeople=[...new Map(invoices.map(x=>[x.created_by||x.employee_name||"unknown",x.employee_name||"Tuntematon"])).entries()];
+        const activityMonthInvoices=invoices.filter(x=>{
+          const d=new Date(x.created_at);
+          return d.getFullYear()===activityYear&&d.getMonth()===activityMonthIndex&&
+            (activityEmployee==="all"||(x.created_by||x.employee_name||"unknown")===activityEmployee);
+        });
+        const activityDayMap=activityMonthInvoices.reduce((acc,x)=>{
+          const d=new Date(x.created_at),key=d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate();
+          if(!acc[key])acc[key]={count:0,total:0,items:[]};
+          acc[key].count++;acc[key].total+=Number(x.amount||0);acc[key].items.push(x);
+          return acc;
+        },{});
+        const activityCalendarCells=Array.from({length:activityLeadingDays+activityDaysInMonth},(_,i)=>i<activityLeadingDays?null:i-activityLeadingDays+1);
+        const activityMaxCount=Math.max(1,...Object.values(activityDayMap).map(x=>x.count));
+        const activityMonthTotal=activityMonthInvoices.reduce((sum,x)=>sum+Number(x.amount||0),0);
+        const activityActiveDays=Object.values(activityDayMap).filter(x=>x.count>0).length;
+        const activitySelectedDate=activitySelectedDay?new Date(activitySelectedDay+"T12:00:00"):null;
+        const activitySelectedKey=activitySelectedDate?activitySelectedDate.getFullYear()+"-"+activitySelectedDate.getMonth()+"-"+activitySelectedDate.getDate():"";
+        const activitySelected=activityDayMap[activitySelectedKey];
+        const activityMonthLabel=activityMonth.toLocaleDateString("fi-FI",{month:"long",year:"numeric"});
         return <section className="stats-page">
           <div className="stats-periods">{[["7d","7 päivää"],["30d","30 päivää"],["3m","3 kuukautta"],["6m","6 kuukautta"],["all","Koko ajalta"]].map(([key,label])=><button key={key} className={statsPeriod===key?"active":""} onClick={()=>setStatsPeriod(key)}>{label}</button>)}</div>
           <div className="stats-summary">
@@ -751,6 +781,46 @@ function App() {
             <div className="stat"><div className="stat-top"><span>Laskutuksia</span><ClipboardList size={17}/></div><strong>{periodInvoices.length}</strong></div>
             <div className="stat"><div className="stat-top"><span>Laskutuspäiviä</span><Activity size={17}/></div><strong>{daily.filter(x=>x.count>0).length}</strong></div>
           </div>
+
+          <section className="panel activity-calendar-panel">
+            <div className="activity-calendar-heading">
+              <div><PanelTitle icon={CalendarDays} title="Aktiivisuuskalenteri"/><p className="muted">Laskutusten määrä ja myynti päivittäin. Valitse päivä nähdäksesi sen laskutukset.</p></div>
+              <div className="activity-calendar-tools">
+                <select aria-label="Rajaa työntekijän mukaan" value={activityEmployee} onChange={e=>{setActivityEmployee(e.target.value);setActivitySelectedDay("");}}>
+                  <option value="all">Kaikki työntekijät</option>
+                  {activityPeople.map(([id,name])=><option key={id} value={id}>{name}</option>)}
+                </select>
+                <div className="activity-month-switch">
+                  <button type="button" aria-label="Edellinen kuukausi" onClick={()=>{setActivityMonth(new Date(activityYear,activityMonthIndex-1,1));setActivitySelectedDay("");}}>‹</button>
+                  <b>{activityMonthLabel}</b>
+                  <button type="button" aria-label="Seuraava kuukausi" onClick={()=>{setActivityMonth(new Date(activityYear,activityMonthIndex+1,1));setActivitySelectedDay("");}}>›</button>
+                </div>
+              </div>
+            </div>
+            <div className="activity-calendar-summary">
+              <div><span>Aktiivisia päiviä</span><strong>{activityActiveDays} <small>/ {activityDaysInMonth}</small></strong></div>
+              <div><span>Laskutuksia</span><strong>{activityMonthInvoices.length}</strong></div>
+              <div><span>Liikevaihto</span><strong>{money(activityMonthTotal)}</strong></div>
+            </div>
+            <div className="activity-calendar-weekdays">{["Ma","Ti","Ke","To","Pe","La","Su"].map(day=><span key={day}>{day}</span>)}</div>
+            <div className="activity-calendar-grid">
+              {activityCalendarCells.map((day,index)=>{
+                if(day===null)return <span className="activity-calendar-empty" key={"empty-"+index}/>;
+                const key=activityYear+"-"+activityMonthIndex+"-"+day;
+                const info=activityDayMap[key];
+                const level=info?Math.max(1,Math.min(4,Math.ceil(info.count/activityMaxCount*4))):0;
+                const isToday=now.getFullYear()===activityYear&&now.getMonth()===activityMonthIndex&&now.getDate()===day;
+                return <button type="button" key={key} className={"activity-calendar-day level-"+level+(isToday?" today":"")+(activitySelectedDay===activityYear+"-"+String(activityMonthIndex+1).padStart(2,"0")+"-"+String(day).padStart(2,"0")?" selected":"")} onClick={()=>setActivitySelectedDay(activityYear+"-"+String(activityMonthIndex+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"))} title={dateFi(new Date(activityYear,activityMonthIndex,day))+" · "+(info?info.count+" laskua · "+money(info.total):"Ei laskutuksia")}>
+                  <span>{day}</span>{info&&<small>{info.count} kpl</small>}
+                </button>;
+              })}
+            </div>
+            <div className="activity-calendar-legend"><span>Vähemmän</span><i className="level-0"/><i className="level-1"/><i className="level-2"/><i className="level-3"/><i className="level-4"/><span>Enemmän</span></div>
+            <div className="activity-day-detail">
+              <div className="activity-day-detail-head"><div><b>{activitySelectedDate?dateFi(activitySelectedDate):"Valitse päivä kalenterista"}</b><span>{activitySelected?activitySelected.count+" laskutusta":activitySelectedDate?"Ei laskutuksia valittuna päivänä":"Päivän laskutukset näytetään tässä."}</span></div><strong>{activitySelected?money(activitySelected.total):"—"}</strong></div>
+              {activitySelected?.items?.length?<div className="activity-day-invoices">{activitySelected.items.slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(item=><div key={item.id}><div><b>{item.employee_name||"Työntekijä"}</b><span>{item.work||"Laskutus"} · {new Date(item.created_at).toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit"})}</span></div><strong>{money(item.amount)}</strong></div>)}</div>:activitySelectedDate?<Empty text="Tälle päivälle ei löytynyt laskutuksia."/>:null}
+            </div>
+          </section>
 
           <div className="stats-feature-grid">
             <section className="panel stats-feature"><PanelTitle icon={CalendarDays} title="Viikkoraportti"/><p className="muted">Kuluvan viikon vertailu edelliseen viikkoon.</p><div className="revenue-compare"><div><span>Tämä viikko · {thisWeek.length} laskua</span><strong>{money(thisWeekTotal)}</strong></div><div><span>Edellinen viikko · {lastWeek.length} laskua</span><strong>{money(lastWeekTotal)}</strong></div><div className="revenue-change"><span>Muutos</span><strong>{lastWeekTotal?((thisWeekTotal-lastWeekTotal)/lastWeekTotal*100).toFixed(1).replace(".",",")+" %":"—"}</strong></div></div></section>
