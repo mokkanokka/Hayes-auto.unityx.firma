@@ -45,7 +45,7 @@ grant select,insert,update,delete on public.raffles,public.raffle_entries to aut
 
 create or replace function public.guard_hayes_raffle_entry()
 returns trigger language plpgsql security definer set search_path=public
-as $
+as $$
 declare
   v_raffle public.raffles;
 begin
@@ -55,7 +55,7 @@ begin
   if current_date>v_raffle.sales_end_date then raise exception 'Arpojen myyntiaika on päättynyt.'; end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists hayes_raffle_entry_guard on public.raffle_entries;
 create trigger hayes_raffle_entry_guard before insert or update on public.raffle_entries
