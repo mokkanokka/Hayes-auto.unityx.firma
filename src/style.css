@@ -712,3 +712,14 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .raffle-price-summary{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 14px;padding:12px 13px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:10px;background:rgba(65,145,235,.07);font-size:12px;color:var(--muted,#929aa6)}
 .raffle-price-summary b{color:var(--text,#f4f6f8);text-align:right}
 .raffle-price-summary strong{font-size:17px;color:#75b6ff;text-align:right}
+
+/* Keep the sidebar profile and sign-out controls anchored to the viewport bottom */
+.sidebar{position:sticky;top:0;height:100vh;height:100dvh;min-height:100vh;align-self:flex-start;overflow-y:auto;overscroll-behavior:contain}
+.sidebar-bottom{margin-top:auto;flex-shrink:0;padding-bottom:2px}
+.user-mini{min-height:42px;flex-shrink:0}
+@media(max-width:700px){
+  .sidebar{position:fixed;top:0;bottom:0;height:100dvh;min-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+}
+/* Old raffle removal is only shown in management view */
+.raffle-delete-button{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(226,95,95,.35)!important;background:rgba(160,45,45,.10)!important;color:#f08b8b!important;border-radius:9px;padding:10px 13px;font-weight:650;cursor:pointer}
+.raffle-delete-button:hover:not(:disabled){background:rgba(180,50,50,.2)!important;border-color:rgba(235,105,105,.65)!important}
