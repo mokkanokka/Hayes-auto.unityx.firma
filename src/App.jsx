@@ -366,6 +366,44 @@ function App() {
     setNotice(salaryDialogAdvance?"Ennakkopalkka kirjattu.":"Palkka merkitty maksetuksi.");
   }
 
+  async function createRaffle(e) {
+    e.preventDefault();
+    if(!newRaffleTitle.trim()||!newRaffleEndDate)return;
+    setRaffleBusy(true);
+    const {data,error}=await supabase.from("raffles").insert({title:newRaffleTitle.trim(),sales_end_date:newRaffleEndDate,created_by:session.user.id,created_by_name:displayName}).select("*").single();
+    setRaffleBusy(false);
+    if(error)return setNotice("Arvonnan luonti epäonnistui: "+error.message);
+    setRaffles(prev=>[data,...prev]);setSelectedRaffleId(data.id);setNewRaffleTitle("");setNewRaffleEndDate("");
+    await logActivity("Arvonta luotu",data.title+" · Arpamyynti päättyy "+dateFi(data.sales_end_date));
+    setNotice("Arvonta luotu onnistuneesti.");
+  }
+
+  async function addRaffleEntry(e) {
+    e.preventDefault();
+    const count=Number(raffleTicketCount);
+    if(!selectedRaffleId||!raffleBuyerName.trim()||!Number.isSafeInteger(count)||count<1||count>100000)return;
+    const raffle=raffles.find(r=>r.id===selectedRaffleId);
+    if(!raffle||raffle.winner_entry_id||new Date(raffle.sales_end_date+"T23:59:59")<new Date())return setNotice("Tämän arvonnan arpamyynti on päättynyt.");
+    setRaffleBusy(true);
+    const {data,error}=await supabase.from("raffle_entries").insert({raffle_id:selectedRaffleId,buyer_discord_name:raffleBuyerName.trim(),ticket_count:count,created_by:session.user.id}).select("*").single();
+    setRaffleBusy(false);
+    if(error)return setNotice("Arpaostoksen tallennus epäonnistui: "+error.message);
+    setRaffleEntries(prev=>[data,...prev]);setRaffleBuyerName("");setRaffleTicketCount("1");setNotice("Arpaostokset lisätty.");
+  }
+
+  async function drawRaffleWinner(raffle) {
+    if(!raffle||raffle.winner_entry_id)return;
+    if(new Date(raffle.sales_end_date+"T23:59:59")>new Date())return setNotice("Voittajan voi arpoa vasta myynnin päätyttyä.");
+    if(!window.confirm("Arvotaanko voittaja arvontaan “"+raffle.title+"”? Tätä ei voi perua."))return;
+    setRaffleBusy(true);
+    const {data,error}=await supabase.rpc("draw_hayes_raffle_winner",{p_raffle_id:raffle.id});
+    setRaffleBusy(false);
+    if(error)return setNotice("Voittajan arvonta epäonnistui: "+error.message);
+    setRaffles(prev=>prev.map(r=>r.id===raffle.id?{...r,...data}:r));
+    await logActivity("Arvonnan voittaja arvottu",raffle.title+" · "+data.winner_name);
+    setNotice("Voittaja arvottu: "+data.winner_name+"!");
+  }
+
   async function payBonus(e) {
     e.preventDefault();
     const employee=employees.find(x=>x.id===bonusEmployee);
@@ -516,23 +554,24 @@ function App() {
   const isSuperAdmin = session?.user?.id === "0f11ae56-bc1f-4607-9ac5-a1072ccd71db";
   const approved = isSuperAdmin || ["admin","employee","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(profile?.role);
   const isAdmin = isSuperAdmin || profile?.role==="admin" || profile?.role==="toimitusjohtaja";
-  const nav = viewMode==="admin" && isAdmin ? [
-    ["home","Hallinnan etusivu",Home],["payroll","Palkanmaksu",CircleDollarSign],["prices","Hinnasto",CircleDollarSign],["statistics","Statistiikat",ChartNoAxesCombined],["applications","Hakemukset",ClipboardList],["employees","Työntekijät",Users],["commissions","Provisiot",Settings],["weekly-targets","Viikkorajat",ChartNoAxesCombined],["notices","Ilmoitukset",Bell],["activity","Toimintaloki",Activity]
-  ] : [
+  const isDirector = isAdmin || profile?.role==="vara_toimitusjohtaja";
+  const nav = viewMode==="admin" && isDirector ? (isAdmin ? [
+    ["home","Hallinnan etusivu",Home],["payroll","Palkanmaksu",CircleDollarSign],["raffles","Arvonnat",Ticket],["prices","Hinnasto",CircleDollarSign],["statistics","Statistiikat",ChartNoAxesCombined],["applications","Hakemukset",ClipboardList],["employees","Työntekijät",Users],["commissions","Provisiot",Settings],["weekly-targets","Viikkorajat",ChartNoAxesCombined],["notices","Ilmoitukset",Bell],["activity","Toimintaloki",Activity]
+  ] : [["raffles","Arvonnat",Ticket]]) : [
     ["home","Etusivu",Home],["invoices","Laskutukset",FileText],["prices","Hinnasto",CircleDollarSign],...(!approved?[["apply","Käyttöoikeushakemus",ClipboardList]]:[]),["profile","Oma profiili",UserRound]
   ];
 
-  return <div className={`app-shell ${viewMode==="admin"&&isAdmin?"admin-layout":"employee-layout"} ${theme==="light"?"theme-light":""}`}>
+  return <div className={`app-shell ${viewMode==="admin"&&isDirector?"admin-layout":"employee-layout"} ${theme==="light"?"theme-light":""}`}>
     
     <div ref={cursorGlowRef} className="cursor-water-glow" aria-hidden="true"/>
-    <aside className={`sidebar ${viewMode==="admin"&&isAdmin?"admin-sidebar":""} ${mobileNav?"open":""}`}>
-      <div className="brand"><div className="brand-mark small"><img src="/hayes-logo.svg" alt="Hayes Auto" /></div><div><b>HAYES AUTO</b><span>{viewMode==="admin"&&isAdmin?"HALLINTAKESKUS":"TYÖNTEKIJÄTILA"}</span></div></div>
-      <div className="nav-label">{viewMode==="admin"&&isAdmin?"HALLINTO":"TYÖPÖYTÄ"}</div>
+    <aside className={`sidebar ${viewMode==="admin"&&isDirector?"admin-sidebar":""} ${mobileNav?"open":""}`}>
+      <div className="brand"><div className="brand-mark small"><img src="/hayes-logo.svg" alt="Hayes Auto" /></div><div><b>HAYES AUTO</b><span>{viewMode==="admin"&&isDirector?"HALLINTAKESKUS":"TYÖNTEKIJÄTILA"}</span></div></div>
+      <div className="nav-label">{viewMode==="admin"&&isDirector?"HALLINTO":"TYÖPÖYTÄ"}</div>
       {nav.map(([id,label,Icon])=><button key={id} className={`nav-item ${page===id?"active":""}`} onClick={()=>{setPage(id);setMobileNav(false)}}><Icon size={17}/>{label}{id==="applications"&&applications.filter(a=>a.status==="pending").length>0&&<i title="Käsittelemättömiä hakemuksia">{applications.filter(a=>a.status==="pending").length} uutta</i>}</button>)}
       <div className="sidebar-bottom"><div className="user-mini"><UserAvatar url={profile?.discord_avatar_url} name={displayName}/><div className="user-info"><b>{displayName}</b><span>{profile?.role==="admin" || profile?.role==="toimitusjohtaja"?"Toimitusjohtaja":profile?.role==="vara_toimitusjohtaja"?"Vara-toimitusjohtaja":profile?.role==="kokenut"?"Kokenut":profile?.role==="harjoittelija"?"Harjoittelija":approved?"Mekaanikko":"Ei hyväksytty"}</span></div><button className="icon-btn" title="Kirjaudu ulos" onClick={signOut}><LogOut size={16}/></button></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><div><span className="eyebrow">HAYES AUTO / PORTAALI</span><h2>{nav.find(n=>n[0]===page)?.[1] || "Etusivu"}</h2></div><div className="top-actions"><button className="icon-btn" title="Hae koko sivustolta" onClick={()=>setGlobalSearchOpen(true)}><Search size={17}/></button><button className="icon-btn" title="Vaihda teemaa" onClick={()=>setTheme(theme==="dark"?"light":"dark")}><span style={{fontSize:15}}>{theme==="dark"?"☀":"☾"}</span></button>{isAdmin&&<div className={`view-switch ${viewMode==="admin"?"admin-selected":"employee-selected"}`} role="group" aria-label="Valitse näkymä"><button type="button" className={`view-switch-option ${viewMode==="employee"?"active":""}`} aria-pressed={viewMode==="employee"} onClick={()=>{setViewMode("employee");setPage("home");}}><span className="view-switch-indicator"/><span>Työntekijä</span></button><button type="button" className={`view-switch-option ${viewMode==="admin"?"active":""}`} aria-pressed={viewMode==="admin"} onClick={()=>{setViewMode("admin");setPage("home");}}><span className="view-switch-indicator"/><span>Hallinta</span></button></div>}<span className="online-dot"/> <span className="muted">Kirjautunut</span><UserAvatar url={profile?.discord_avatar_url} name={displayName}/></div></header>
+      <header className="topbar"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><div><span className="eyebrow">HAYES AUTO / PORTAALI</span><h2>{nav.find(n=>n[0]===page)?.[1] || "Etusivu"}</h2></div><div className="top-actions"><button className="icon-btn" title="Hae koko sivustolta" onClick={()=>setGlobalSearchOpen(true)}><Search size={17}/></button><button className="icon-btn" title="Vaihda teemaa" onClick={()=>setTheme(theme==="dark"?"light":"dark")}><span style={{fontSize:15}}>{theme==="dark"?"☀":"☾"}</span></button>{isDirector&&<div className={`view-switch ${viewMode==="admin"?"admin-selected":"employee-selected"}`} role="group" aria-label="Valitse näkymä"><button type="button" className={`view-switch-option ${viewMode==="employee"?"active":""}`} aria-pressed={viewMode==="employee"} onClick={()=>{setViewMode("employee");setPage("home");}}><span className="view-switch-indicator"/><span>Työntekijä</span></button><button type="button" className={`view-switch-option ${viewMode==="admin"?"active":""}`} aria-pressed={viewMode==="admin"} onClick={()=>{setViewMode("admin");setPage("home");}}><span className="view-switch-indicator"/><span>Hallinta</span></button></div>}<span className="online-dot"/> <span className="muted">Kirjautunut</span><UserAvatar url={profile?.discord_avatar_url} name={displayName}/></div></header>
       {notice&&<div className="toast" onClick={()=>setNotice("")}>{notice}<X size={15}/></div>}{globalSearchOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setGlobalSearchOpen(false)}}><div className="modal global-search-modal"><div className="modal-head"><div><span className="eyebrow">HAYES AUTO</span><h2>Haku koko sivustolta</h2></div><button className="icon-btn" onClick={()=>setGlobalSearchOpen(false)}><X/></button></div><div className="searchbox"><Search size={16}/><input autoFocus value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} placeholder="Hae laskuja, työntekijöitä ja ilmoituksia…"/></div><div className="global-search-results">{globalResults.length?globalResults.map((r,i)=><button key={r.type+i} onClick={()=>{setPage(r.page);setGlobalSearchOpen(false);setGlobalSearch("");}}><small>{r.type}</small><b>{r.title}</b><span>{r.sub}</span></button>):<p className="muted">{globalQuery?"Ei hakutuloksia.":"Kirjoita hakusana aloittaaksesi."}</p>}</div></div></div>}
       {!approved && page!=="prices" && page!=="apply" ? <section className="panel pending-panel"><div className="pending-icon"><Clock3/></div><h2>{profile?.application_status==="pending"?"Hakemuksesi odottaa käsittelyä":"Et ole vielä saanut käyttöoikeutta"}</h2><p>{profile?.application_status==="pending"?"Ylläpitäjät käsittelevät hakemuksesi. Saat käyttöoikeuden, kun hakemus hyväksytään.":"Lähetä käyttöoikeushakemus Hayes Auton ylläpitäjille. Pääset käyttämään laskutusjärjestelmää hyväksynnän jälkeen."}</p><button className="secondary" onClick={()=>setPage("apply")}>Avaa hakemus</button></section> :
       <>
