@@ -580,3 +580,41 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .employee-identity b{display:block}
 .employee-identity span{display:block}
 .employee-row{align-items:center}
+
+/* Payroll management – Hayes Auto blue/charcoal theme */
+.payroll-page{display:grid;gap:18px}
+.payroll-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.payroll-stat{background:var(--panel, #15191f);border:1px solid var(--border,rgba(255,255,255,.08));border-radius:12px;padding:20px;display:grid;gap:12px;min-width:0}
+.payroll-stat>span,.payroll-bonus-form small,.payroll-employee-main small,.payroll-history-row small{color:var(--muted,#929aa6);font-size:12px}
+.payroll-stat strong{font-size:23px;letter-spacing:-.5px}
+.payroll-stat small{color:var(--muted,#929aa6)}
+.payroll-accent{color:#55a5ff!important}
+.payroll-panel{padding:0;overflow:hidden}
+.payroll-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px;border-bottom:1px solid var(--border,rgba(255,255,255,.08))}
+.payroll-toolbar h3,.payroll-history h3{margin:0 0 5px}
+.payroll-toolbar p{margin:0}
+.payroll-tools{display:flex;align-items:center;gap:10px}
+.payroll-tools input,.payroll-bonus-form input,.payroll-bonus-form select{min-width:0;background:var(--input,#10141a);border:1px solid var(--border,rgba(255,255,255,.1));color:inherit;border-radius:8px;padding:10px 12px}
+.payroll-tools input{width:205px}
+.payroll-tools .segmented-control{display:flex;background:var(--input,#10141a);padding:3px;border-radius:9px}
+.payroll-tools .segmented-control button{border:0;background:transparent;color:var(--muted,#929aa6);padding:8px 10px;border-radius:6px;cursor:pointer}
+.payroll-tools .segmented-control button.selected{background:#17375b;color:#8dc5ff}
+.payroll-bonus-form{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--border,rgba(255,255,255,.08));flex-wrap:wrap}
+.payroll-bonus-form>div{display:grid;gap:3px;margin-right:auto}
+.payroll-bonus-form select{min-width:180px}
+.payroll-bonus-form input{width:145px}
+.payroll-table-head,.payroll-employee{display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(110px,.8fr) minmax(120px,.8fr) minmax(130px,.9fr) minmax(125px,.8fr);align-items:center;gap:14px;padding:14px 20px}
+.payroll-table-head{color:var(--muted,#929aa6);font-size:12px;border-bottom:1px solid var(--border,rgba(255,255,255,.08))}
+.payroll-employee{border-bottom:1px solid var(--border,rgba(255,255,255,.07));font-size:13px}
+.payroll-employee-main{display:flex;align-items:center;gap:10px;min-width:0}
+.payroll-employee-main>div{display:grid;gap:4px;min-width:0}
+.payroll-role{color:var(--muted,#929aa6)}
+.payroll-detail{grid-column:1/-1;background:rgba(70,140,210,.055);border:1px solid var(--border,rgba(255,255,255,.07));border-radius:9px;padding:12px;display:grid;gap:8px}
+.payroll-detail>span{font-size:12px;color:var(--muted,#929aa6)}
+.payroll-invoice,.payroll-history-row{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.payroll-invoice{font-size:12px}
+.payroll-history{padding:20px}
+.payroll-history-row{padding:13px 0;border-bottom:1px solid var(--border,rgba(255,255,255,.07))}
+.payroll-history-row>div{display:grid;gap:4px}
+@media(max-width:1050px){.payroll-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.payroll-toolbar{align-items:flex-start;flex-direction:column}.payroll-tools{width:100%;flex-wrap:wrap}}
+@media(max-width:760px){.payroll-table-head{display:none}.payroll-employee{grid-template-columns:1fr 1fr;gap:10px;padding:15px}.payroll-employee-main,.payroll-detail{grid-column:1/-1}.payroll-bonus-form>*{width:100%!important}.payroll-tools input{flex:1}.payroll-tools .segmented-control{width:100%;justify-content:space-between}}
