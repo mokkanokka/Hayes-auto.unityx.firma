@@ -571,3 +571,12 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .brand-mark{overflow:hidden;background:#08090c}
 .brand-mark img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .brand-mark.small img{width:100%;height:100%}
+
+/* Discord profile pictures */
+.avatar,.rank-avatar{overflow:hidden;flex-shrink:0}
+.avatar img,.rank-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.employee-identity{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
+.employee-identity>div:last-child{min-width:0}
+.employee-identity b{display:block}
+.employee-identity span{display:block}
+.employee-row{align-items:center}
