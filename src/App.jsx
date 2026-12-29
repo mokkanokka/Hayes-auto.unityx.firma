@@ -477,7 +477,8 @@ function App() {
   const invoiceSalary = (x) => Number((invoiceNet(x) * Number(x?.commission_rate ?? ownCommissionRate) / 100).toFixed(2));
   const ownSalaryTotal = own.reduce((sum,x)=>sum+invoiceSalary(x),0);
   const week = invoices.filter(x=>new Date(x.created_at)>=weekStart());
-  const ownWeekGrossTotal = own.filter(x=>new Date(x.created_at)>=weekStart()).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const lastRegularPayrollAt = payrollPayments.filter(p=>p.payment_type==="salary"&&!p.is_advance).reduce((latest,p)=>!latest||new Date(p.created_at)>new Date(latest)?p.created_at:latest,null);
+  const ownWeekGrossTotal = own.filter(x=>new Date(x.created_at)>=weekStart()&&(!lastRegularPayrollAt||new Date(x.created_at)>new Date(lastRegularPayrollAt))).reduce((sum,x)=>sum+Number(x.amount||0),0);
   const weeklyTargetRole = payrollRole;
   const weeklyTarget = Number(weeklyTargets[weeklyTargetRole] ?? 500000);
   const weeklyProgress = weeklyTarget > 0 ? ownWeekGrossTotal / weeklyTarget * 100 : 0;
