@@ -224,7 +224,8 @@ function App() {
       if(entryError)setNotice("Arpaostosten lataus epäonnistui: "+entryError.message);
       setRaffles(raffleData||[]);
       setRaffleEntries(entryData||[]);
-      if(raffleData?.length&&!selectedRaffleId)setSelectedRaffleId(raffleData[0].id);
+      const openRaffles=(raffleData||[]).filter(r=>!r.winner_entry_id&&!r.sales_closed&&new Date(r.sales_end_date+"T23:59:59")>=new Date());
+      if(!openRaffles.some(r=>r.id===selectedRaffleId))setSelectedRaffleId(openRaffles[0]?.id||"");
     }
     setLoading(false);
     if (pendingLoginSuccess) {
