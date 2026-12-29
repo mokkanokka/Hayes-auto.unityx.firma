@@ -685,14 +685,15 @@ function App() {
       {page==="payroll"&&isAdmin&&(()=> {
         const paidIds=new Set(payrollPayments.flatMap(p=>p.invoice_ids||[]).map(String));
         const activeEmployees=employees.filter(e=>["employee","admin","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(e.role));
-        const rows=activeEmployees.map(e=>{
+        const allRows=activeEmployees.map(e=>{
           const pending=invoices.filter(x=>x.created_by===e.id&&!paidIds.has(String(x.id)));
           const paid=payrollPayments.filter(p=>p.employee_id===e.id);
           const due=pending.reduce((sum,x)=>sum+Number(x.commission_amount??(invoiceNet(x)*Number(x.commission_rate??30)/100)),0);
           return {...e,pending,paid,due,invoiceGross:pending.reduce((sum,x)=>sum+Number(x.amount||0),0),count:pending.length};
-        }).filter(e=>!payrollSearch||[e.discord_name,e.character_name,e.role].join(" ").toLowerCase().includes(payrollSearch.toLowerCase()))
+        });
+        const rows=allRows.filter(e=>!payrollSearch||[e.discord_name,e.character_name,e.role].join(" ").toLowerCase().includes(payrollSearch.toLowerCase()))
           .filter(e=>payrollFilter==="all"||(payrollFilter==="unpaid"?e.count>0:e.paid.length>0));
-        const dueTotal=rows.reduce((sum,e)=>sum+e.due,0);
+        const dueTotal=allRows.reduce((sum,e)=>sum+e.due,0);
         const paidTotal=payrollPayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
         const unpaidCount=activeEmployees.reduce((sum,e)=>sum+invoices.filter(x=>x.created_by===e.id&&!paidIds.has(String(x.id))).length,0);
         return <section className="payroll-page">
