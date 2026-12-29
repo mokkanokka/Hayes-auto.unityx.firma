@@ -1,9 +1,19 @@
--- Hayes Auto: arvontojen hallinta
+-- Hayes Auto: arvontojen työntekijämyynti ja toimihenkilöiden hallinta
+-- Turvallinen ajaa myös aiemman arvontamigraation jälkeen.
+
 create or replace function public.is_hayes_director()
 returns boolean language sql stable security definer set search_path=public
 as $$
   select auth.uid()='0f11ae56-bc1f-4607-9ac5-a1072ccd71db'::uuid
     or exists(select 1 from public.profiles where id=auth.uid() and role in ('admin','toimitusjohtaja','vara_toimitusjohtaja'));
+$$;
+
+create or replace function public.is_hayes_approved_worker()
+returns boolean language sql stable security definer set search_path=public
+as $$
+  select auth.uid()='0f11ae56-bc1f-4607-9ac5-a1072ccd71db'::uuid
+    or exists(select 1 from public.profiles where id=auth.uid()
+      and role in ('admin','employee','harjoittelija','mekaanikko','kokenut','vara_toimitusjohtaja','toimitusjohtaja'));
 $$;
 
 create table if not exists public.raffles (
@@ -18,6 +28,8 @@ create table if not exists public.raffles (
   drawn_at timestamptz
 );
 
+alter table public.raffles add column if not exists sales_closed boolean not null default false;
+
 create table if not exists public.raffle_entries (
   id uuid primary key default gen_random_uuid(),
   raffle_id uuid not null references public.raffles(id) on delete cascade,
@@ -31,17 +43,35 @@ alter table public.raffles enable row level security;
 alter table public.raffle_entries enable row level security;
 
 drop policy if exists "Directors manage raffles" on public.raffles;
+drop policy if exists "Approved users read raffles" on public.raffles;
+drop policy if exists "Directors manage raffle entries" on public.raffle_entries;
+drop policy if exists "Approved users read raffle entries" on public.raffle_entries;
+drop policy if exists "Approved workers sell raffle entries" on public.raffle_entries;
+
+create policy "Approved users read raffles" on public.raffles
+for select to authenticated using (public.is_hayes_approved_worker());
+
 create policy "Directors manage raffles" on public.raffles
 for all to authenticated using (public.is_hayes_director())
 with check (public.is_hayes_director());
 
-drop policy if exists "Directors manage raffle entries" on public.raffle_entries;
+create policy "Approved users read raffle entries" on public.raffle_entries
+for select to authenticated using (public.is_hayes_approved_worker());
+
+create policy "Approved workers sell raffle entries" on public.raffle_entries
+for insert to authenticated with check (
+  public.is_hayes_approved_worker()
+  and created_by=auth.uid()
+  and exists(select 1 from public.raffles r where r.id=raffle_id
+    and not r.sales_closed and r.winner_entry_id is null and current_date<=r.sales_end_date)
+);
+
 create policy "Directors manage raffle entries" on public.raffle_entries
 for all to authenticated using (public.is_hayes_director())
 with check (public.is_hayes_director());
 
-grant select,insert,update,delete on public.raffles,public.raffle_entries to authenticated;
-
+grant select on public.raffles,public.raffle_entries to authenticated;
+grant insert,update,delete on public.raffles,public.raffle_entries to authenticated;
 
 create or replace function public.guard_hayes_raffle_entry()
 returns trigger language plpgsql security definer set search_path=public
@@ -52,7 +82,9 @@ begin
   select * into v_raffle from public.raffles where id=new.raffle_id for share;
   if not found then raise exception 'Arvontaa ei löytynyt.'; end if;
   if v_raffle.winner_entry_id is not null then raise exception 'Arvonta on jo suoritettu.'; end if;
-  if current_date>v_raffle.sales_end_date then raise exception 'Arpojen myyntiaika on päättynyt.'; end if;
+  if v_raffle.sales_closed or current_date>v_raffle.sales_end_date then
+    raise exception 'Arpojen myynti on päättynyt.';
+  end if;
   return new;
 end;
 $$;
@@ -60,6 +92,21 @@ $$;
 drop trigger if exists hayes_raffle_entry_guard on public.raffle_entries;
 create trigger hayes_raffle_entry_guard before insert or update on public.raffle_entries
 for each row execute function public.guard_hayes_raffle_entry();
+
+create or replace function public.close_hayes_raffle_sales(p_raffle_id uuid)
+returns boolean language plpgsql security definer set search_path=public
+as $$
+declare
+  v_raffle public.raffles;
+begin
+  if not public.is_hayes_director() then raise exception 'Vain toimihenkilöt voivat lopettaa arpamyyntiin.'; end if;
+  select * into v_raffle from public.raffles where id=p_raffle_id for update;
+  if not found then raise exception 'Arvontaa ei löytynyt.'; end if;
+  if v_raffle.winner_entry_id is not null then raise exception 'Voittaja on jo arvottu.'; end if;
+  update public.raffles set sales_closed=true where id=p_raffle_id;
+  return true;
+end;
+$$;
 
 create or replace function public.draw_hayes_raffle_winner(p_raffle_id uuid)
 returns jsonb language plpgsql security definer set search_path=public
@@ -76,7 +123,6 @@ begin
   select * into v_raffle from public.raffles where id=p_raffle_id for update;
   if not found then raise exception 'Arvontaa ei löytynyt.'; end if;
   if v_raffle.winner_entry_id is not null then raise exception 'Voittaja on jo arvottu.'; end if;
-  if current_date<=v_raffle.sales_end_date then raise exception 'Arpojen myyntiaika ei ole vielä päättynyt.'; end if;
   select coalesce(sum(ticket_count),0) into v_total from public.raffle_entries where raffle_id=p_raffle_id;
   if v_total<1 then raise exception 'Arvonnassa ei ole yhtään arpaa.'; end if;
   v_pick:=floor(random()*v_total)::bigint+1;
@@ -84,12 +130,13 @@ begin
     v_running:=v_running+v_item.ticket_count;
     if v_pick<=v_running then v_entry:=v_item; exit; end if;
   end loop;
-  update public.raffles set winner_entry_id=v_entry.id,winner_name=v_entry.buyer_discord_name,drawn_at=now()
+  update public.raffles set sales_closed=true,winner_entry_id=v_entry.id,winner_name=v_entry.buyer_discord_name,drawn_at=now()
     where id=p_raffle_id returning * into v_raffle;
   return jsonb_build_object('id',v_raffle.id,'winner_entry_id',v_raffle.winner_entry_id,
-    'winner_name',v_raffle.winner_name,'drawn_at',v_raffle.drawn_at);
+    'winner_name',v_raffle.winner_name,'drawn_at',v_raffle.drawn_at,'sales_closed',v_raffle.sales_closed);
 end;
 $$;
 
+grant execute on function public.close_hayes_raffle_sales(uuid) to authenticated;
 grant execute on function public.draw_hayes_raffle_winner(uuid) to authenticated;
 notify pgrst,'reload schema';
