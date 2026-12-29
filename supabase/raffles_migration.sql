@@ -42,6 +42,25 @@ with check (public.is_hayes_director());
 
 grant select,insert,update,delete on public.raffles,public.raffle_entries to authenticated;
 
+
+create or replace function public.guard_hayes_raffle_entry()
+returns trigger language plpgsql security definer set search_path=public
+as $
+declare
+  v_raffle public.raffles;
+begin
+  select * into v_raffle from public.raffles where id=new.raffle_id for share;
+  if not found then raise exception 'Arvontaa ei löytynyt.'; end if;
+  if v_raffle.winner_entry_id is not null then raise exception 'Arvonta on jo suoritettu.'; end if;
+  if current_date>v_raffle.sales_end_date then raise exception 'Arpojen myyntiaika on päättynyt.'; end if;
+  return new;
+end;
+$;
+
+drop trigger if exists hayes_raffle_entry_guard on public.raffle_entries;
+create trigger hayes_raffle_entry_guard before insert or update on public.raffle_entries
+for each row execute function public.guard_hayes_raffle_entry();
+
 create or replace function public.draw_hayes_raffle_winner(p_raffle_id uuid)
 returns jsonb language plpgsql security definer set search_path=public
 as $$
@@ -57,7 +76,7 @@ begin
   select * into v_raffle from public.raffles where id=p_raffle_id for update;
   if not found then raise exception 'Arvontaa ei löytynyt.'; end if;
   if v_raffle.winner_entry_id is not null then raise exception 'Voittaja on jo arvottu.'; end if;
-  if current_date<v_raffle.sales_end_date then raise exception 'Arpojen myyntiaika ei ole vielä päättynyt.'; end if;
+  if current_date<=v_raffle.sales_end_date then raise exception 'Arpojen myyntiaika ei ole vielä päättynyt.'; end if;
   select coalesce(sum(ticket_count),0) into v_total from public.raffle_entries where raffle_id=p_raffle_id;
   if v_total<1 then raise exception 'Arvonnassa ei ole yhtään arpaa.'; end if;
   v_pick:=floor(random()*v_total)::bigint+1;
