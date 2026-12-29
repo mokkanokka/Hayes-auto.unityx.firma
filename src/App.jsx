@@ -196,7 +196,7 @@ function App() {
       if(employeesError) setNotice("Työntekijöiden lataus epäonnistui: "+employeesError.message);
       setEmployees(e || []);
       setPayrollPayments(payments || []);
-      if(paymentsError) setNotice("Palkanmaksujen lataus epäonnistui: "+paymentsError.message);\n      setPayrollPayments(payments || []);\n      if(paymentsError) setNotice("Palkanmaksujen lataus epäonnistui: "+paymentsError.message);
+      if(paymentsError) setNotice("Palkanmaksujen lataus epäonnistui: "+paymentsError.message);
     }
     setLoading(false);
     if (pendingLoginSuccess) {
