@@ -214,7 +214,7 @@ function App() {
       setPayrollPayments(payments || []);
       if(paymentsError) setNotice("Palkanmaksujen lataus epäonnistui: "+paymentsError.message);
     }
-    if(["admin","toimitusjohtaja","vara_toimitusjohtaja"].includes(p?.role)||uid==="0f11ae56-bc1f-4607-9ac5-a1072ccd71db"){
+    if(["admin","employee","harjoittelija","mekaanikko","kokenut","toimitusjohtaja","vara_toimitusjohtaja"].includes(p?.role)||uid==="0f11ae56-bc1f-4607-9ac5-a1072ccd71db"){
       const [{data:raffleData,error:raffleError},{data:entryData,error:entryError}]=await Promise.all([
         supabase.from("raffles").select("*").order("created_at",{ascending:false}),
         supabase.from("raffle_entries").select("*").order("created_at",{ascending:false})
@@ -383,7 +383,7 @@ function App() {
     const count=Number(raffleTicketCount);
     if(!selectedRaffleId||!raffleBuyerName.trim()||!Number.isSafeInteger(count)||count<1||count>100000)return;
     const raffle=raffles.find(r=>r.id===selectedRaffleId);
-    if(!raffle||raffle.winner_entry_id||new Date(raffle.sales_end_date+"T23:59:59")<new Date())return setNotice("Tämän arvonnan arpamyynti on päättynyt.");
+    if(!raffle||raffle.winner_entry_id||raffle.sales_closed||new Date(raffle.sales_end_date+"T23:59:59")<new Date())return setNotice("Tämän arvonnan arpamyynti on päättynyt.");
     setRaffleBusy(true);
     const {data,error}=await supabase.from("raffle_entries").insert({raffle_id:selectedRaffleId,buyer_discord_name:raffleBuyerName.trim(),ticket_count:count,created_by:session.user.id}).select("*").single();
     setRaffleBusy(false);
@@ -391,15 +391,27 @@ function App() {
     setRaffleEntries(prev=>[data,...prev]);setRaffleBuyerName("");setRaffleTicketCount("1");setNotice("Arpaostokset lisätty.");
   }
 
+  async function closeRaffleSales(raffle) {
+    if(!raffle||raffle.sales_closed||raffle.winner_entry_id)return;
+    if(!window.confirm("Lopetetaanko arpojen myynti arvonnasta “"+raffle.title+"” heti?"))return;
+    setRaffleBusy(true);
+    const {data,error}=await supabase.rpc("close_hayes_raffle_sales",{p_raffle_id:raffle.id});
+    setRaffleBusy(false);
+    if(error)return setNotice("Arpamyyntiä ei voitu sulkea: "+error.message);
+    setRaffles(prev=>prev.map(r=>r.id===raffle.id?{...r,sales_closed:true}:r));
+    await logActivity("Arpamyynti suljettu",raffle.title);
+    setNotice("Arpamyynti suljettu.");
+  }
+
   async function drawRaffleWinner(raffle) {
     if(!raffle||raffle.winner_entry_id)return;
-    if(new Date(raffle.sales_end_date+"T23:59:59")>new Date())return setNotice("Voittajan voi arpoa vasta myynnin päätyttyä.");
-    if(!window.confirm("Arvotaanko voittaja arvontaan “"+raffle.title+"”? Tätä ei voi perua."))return;
+    
+    if(!window.confirm("Arvotaanko voittaja arvontaan “"+raffle.title+"” nyt? Arpamyynti suljetaan samalla. Tätä ei voi perua."))return;
     setRaffleBusy(true);
     const {data,error}=await supabase.rpc("draw_hayes_raffle_winner",{p_raffle_id:raffle.id});
     setRaffleBusy(false);
     if(error)return setNotice("Voittajan arvonta epäonnistui: "+error.message);
-    setRaffles(prev=>prev.map(r=>r.id===raffle.id?{...r,...data}:r));
+    setRaffles(prev=>prev.map(r=>r.id===raffle.id?{...r,...data,sales_closed:true}:r));
     await logActivity("Arvonnan voittaja arvottu",raffle.title+" · "+data.winner_name);
     setNotice("Voittaja arvottu: "+data.winner_name+"!");
   }
@@ -558,7 +570,7 @@ function App() {
   const nav = viewMode==="admin" && isDirector ? (isAdmin ? [
     ["home","Hallinnan etusivu",Home],["payroll","Palkanmaksu",CircleDollarSign],["raffles","Arvonnat",Ticket],["prices","Hinnasto",CircleDollarSign],["statistics","Statistiikat",ChartNoAxesCombined],["applications","Hakemukset",ClipboardList],["employees","Työntekijät",Users],["commissions","Provisiot",Settings],["weekly-targets","Viikkorajat",ChartNoAxesCombined],["notices","Ilmoitukset",Bell],["activity","Toimintaloki",Activity]
   ] : [["raffles","Arvonnat",Ticket]]) : [
-    ["home","Etusivu",Home],["invoices","Laskutukset",FileText],["prices","Hinnasto",CircleDollarSign],...(!approved?[["apply","Käyttöoikeushakemus",ClipboardList]]:[]),["profile","Oma profiili",UserRound]
+    ["home","Etusivu",Home],["invoices","Laskutukset",FileText],...(approved?[["raffles","Arvonnat",Ticket]]:[]),["prices","Hinnasto",CircleDollarSign],...(!approved?[["apply","Käyttöoikeushakemus",ClipboardList]]:[]),["profile","Oma profiili",UserRound]
   ];
 
   return <div className={`app-shell ${viewMode==="admin"&&isDirector?"admin-layout":"employee-layout"} ${theme==="light"?"theme-light":""}`}>
@@ -808,13 +820,13 @@ function App() {
           <section className="panel payroll-history"><h3>Viimeisimmät palkkamaksut</h3>{payrollPayments.length?payrollPayments.slice(0,30).map(p=><div className="payroll-history-row" key={p.id}><div><b>{p.employee_name}</b><small>{p.payment_type==="bonus"?"Bonus":"Palkka"} · {p.note||"—"} · {dateFi(p.created_at)}</small></div><strong>{money(p.amount)}</strong></div>):<Empty text="Palkkamaksuja ei ole vielä kirjattu."/>}</section>
         </section>;
       })()}
-      {page==="raffles"&&isDirector&&<section className="raffles-page">
-        <div className="raffles-heading"><div><span className="eyebrow">HAYES AUTO / ARVONNAT</span><h2>Arvontojen hallinta</h2><p className="muted">Luo arvontoja, kirjaa arpaostokset ja arvo voittaja myynnin päätyttyä.</p></div><div className="raffle-count"><Trophy size={18}/><b>{raffles.length}</b><span>arvontaa</span></div></div>
+      {page==="raffles"&&approved&&<section className="raffles-page">
+        <div className="raffles-heading"><div><span className="eyebrow">HAYES AUTO / ARVONNAT</span><h2>{isDirector?"Arvontojen hallinta":"Arpojen myynti"}</h2><p className="muted">{isDirector?"Luo arvontoja, kirjaa arpaostokset ja hallitse arvontoja.":"Kirjaa asiakkaiden arpaostot avoimiin arvontoihin."}</p></div><div className="raffle-count"><Trophy size={18}/><b>{raffles.length}</b><span>arvontaa</span></div></div>
         <div className="raffles-layout">
-          <section className="panel raffle-create-panel"><PanelTitle icon={Plus} title="Luo uusi arvonta"/><form className="form" onSubmit={createRaffle}><label>Arvonnan nimi<input required maxLength="80" value={newRaffleTitle} onChange={e=>setNewRaffleTitle(e.target.value)} placeholder="Esim. Skylle arvonta"/></label><label>Arpojen myynti päättyy<input required type="date" min={new Date().toISOString().slice(0,10)} value={newRaffleEndDate} onChange={e=>setNewRaffleEndDate(e.target.value)}/></label><button className="primary" disabled={raffleBusy}><Plus size={16}/> Luo arvonta</button></form></section>
-          <section className="panel raffle-entry-panel"><PanelTitle icon={Ticket} title="Lisää arpaostaja"/>{raffles.some(r=>!r.winner_entry_id&&new Date(r.sales_end_date+"T23:59:59")>=new Date())?<form className="form" onSubmit={addRaffleEntry}><label>Arvonta<select required value={selectedRaffleId} onChange={e=>setSelectedRaffleId(e.target.value)}>{raffles.filter(r=>!r.winner_entry_id&&new Date(r.sales_end_date+"T23:59:59")>=new Date()).map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select></label><label>Ostajan Discord-nimi<input required maxLength="100" value={raffleBuyerName} onChange={e=>setRaffleBuyerName(e.target.value)} placeholder="Discord-nimi"/></label><label>Ostettujen arpojen määrä<input required type="number" min="1" max="100000" step="1" value={raffleTicketCount} onChange={e=>setRaffleTicketCount(e.target.value)}/></label><button className="primary" disabled={raffleBusy}><Plus size={16}/> Lisää arvat</button></form>:<Empty text="Ei avoimia arvontoja. Luo ensin uusi arvonta."/ >}</section>
+          {isDirector&&<section className="panel raffle-create-panel"><PanelTitle icon={Plus} title="Luo uusi arvonta"/><form className="form" onSubmit={createRaffle}><label>Arvonnan nimi<input required maxLength="80" value={newRaffleTitle} onChange={e=>setNewRaffleTitle(e.target.value)} placeholder="Esim. Skylle arvonta"/></label><label>Arpojen myynti päättyy<input required type="date" min={new Date().toISOString().slice(0,10)} value={newRaffleEndDate} onChange={e=>setNewRaffleEndDate(e.target.value)}/></label><button className="primary" disabled={raffleBusy}><Plus size={16}/> Luo arvonta</button></form></section>}
+          <section className="panel raffle-entry-panel"><PanelTitle icon={Ticket} title="Lisää arpaostaja"/>{raffles.some(r=>!r.winner_entry_id&&!r.sales_closed&&new Date(r.sales_end_date+"T23:59:59")>=new Date())?<form className="form" onSubmit={addRaffleEntry}><label>Arvonta<select required value={selectedRaffleId} onChange={e=>setSelectedRaffleId(e.target.value)}>{raffles.filter(r=>!r.winner_entry_id&&new Date(r.sales_end_date+"T23:59:59")>=new Date()).map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select></label><label>Ostajan Discord-nimi<input required maxLength="100" value={raffleBuyerName} onChange={e=>setRaffleBuyerName(e.target.value)} placeholder="Discord-nimi"/></label><label>Ostettujen arpojen määrä<input required type="number" min="1" max="100000" step="1" value={raffleTicketCount} onChange={e=>setRaffleTicketCount(e.target.value)}/></label><button className="primary" disabled={raffleBusy}><Plus size={16}/> Lisää arvat</button></form>:<Empty text="Ei avoimia arvontoja. Luo ensin uusi arvonta."/ >}</section>
         </div>
-        <div className="raffle-list">{raffles.length?raffles.map(r=>{const entries=raffleEntries.filter(x=>x.raffle_id===r.id);const total=entries.reduce((sum,x)=>sum+Number(x.ticket_count||0),0);const ended=new Date(r.sales_end_date+"T23:59:59")<new Date();return <section className="panel raffle-card" key={r.id}><div className="raffle-card-head"><div><span className="eyebrow">ARVONTA</span><h3>{r.title}</h3><p className="muted">Arpamyynti päättyy {dateFi(r.sales_end_date+"T12:00:00")}</p></div><span className={r.winner_entry_id?"raffle-status drawn":ended?"raffle-status ended":"raffle-status open"}>{r.winner_entry_id?"Arvottu":ended?"Myynti päättynyt":"Myynnissä"}</span></div><div className="raffle-stats"><div><b>{total}</b><span>Arpaa myyty</span></div><div><b>{entries.length}</b><span>Ostajaa</span></div></div>{r.winner_entry_id&&<div className="raffle-winner"><Trophy size={18}/><div><small>VOITTAJA</small><b>{r.winner_name}</b></div></div>}<div className="raffle-entry-list"><div className="raffle-entry-head"><b>Arpaostajat</b><span>Arpoja</span></div>{entries.length?entries.map(x=><div className="raffle-entry-row" key={x.id}><span>{x.buyer_discord_name}</span><b>{x.ticket_count} kpl</b></div>):<p className="muted">Arpaostoksia ei ole vielä lisätty.</p>}</div>{!r.winner_entry_id&&<button className="primary raffle-draw-button" disabled={raffleBusy||!ended||total===0} onClick={()=>drawRaffleWinner(r)}><Shuffle size={16}/> {ended?"Arvo voittaja":"Arvo voittaja myynnin päätyttyä"}</button>}</section>}) : <section className="panel"><Empty text="Arvontoja ei ole vielä luotu. Luo ensimmäinen arvonta yllä."/></section>}</div>
+        <div className="raffle-list">{raffles.length?raffles.map(r=>{const entries=raffleEntries.filter(x=>x.raffle_id===r.id);const total=entries.reduce((sum,x)=>sum+Number(x.ticket_count||0),0);const ended=new Date(r.sales_end_date+"T23:59:59")<new Date();const closed=!!r.sales_closed||ended;return <section className="panel raffle-card" key={r.id}><div className="raffle-card-head"><div><span className="eyebrow">ARVONTA</span><h3>{r.title}</h3><p className="muted">Arpamyynti päättyy {dateFi(r.sales_end_date+"T12:00:00")}</p></div><span className={r.winner_entry_id?"raffle-status drawn":closed?"raffle-status ended":"raffle-status open"}>{r.winner_entry_id?"Arvottu":closed?"Myynti päättynyt":"Myynnissä"}</span></div><div className="raffle-stats"><div><b>{total}</b><span>Arpaa myyty</span></div><div><b>{entries.length}</b><span>Ostajaa</span></div></div>{r.winner_entry_id&&<div className="raffle-winner"><Trophy size={18}/><div><small>VOITTAJA</small><b>{r.winner_name}</b></div></div>}<div className="raffle-entry-list"><div className="raffle-entry-head"><b>Arpaostajat</b><span>Arpoja</span></div>{entries.length?entries.map(x=><div className="raffle-entry-row" key={x.id}><span>{x.buyer_discord_name}</span><b>{x.ticket_count} kpl</b></div>):<p className="muted">Arpaostoksia ei ole vielä lisätty.</p>}</div>{isDirector&&!r.winner_entry_id&&<div className="raffle-manager-actions">{!closed&&<button className="secondary" disabled={raffleBusy} onClick={()=>closeRaffleSales(r)}>Lopeta arpamyynti</button>}<button className="primary raffle-draw-button" disabled={raffleBusy||total===0} onClick={()=>drawRaffleWinner(r)}><Shuffle size={16}/> Arvo voittaja nyt</button></div>}</section>}) : <section className="panel"><Empty text="Arvontoja ei ole vielä luotu. Luo ensimmäinen arvonta yllä."/></section>}</div>
       </section>}
       {page==="activity"&&isAdmin&&<section className="panel"><PanelTitle icon={Activity} title="Toimintaloki"/><p className="muted activity-intro">Johdon näkymä yrityksen tärkeisiin muutoksiin ja tapahtumiin.</p>{activityLogs.length?activityLogs.map(log=><div className="activity-row activity-full-row" key={log.id}><div><b>{log.action}</b><span>{log.actor_name} · {new Date(log.created_at).toLocaleString("fi-FI")}</span><small>{log.details}</small></div></div>):<Empty text="Toimintaloki on vielä tyhjä."/ >}</section>}
       {page==="invoices"&&<section className="panel"><PanelTitle icon={FileText} title="Laskutushistoria" action={<button className="primary compact" onClick={()=>setShowInvoice(true)}><Plus size={15}/> Uusi laskutus</button>}/><div className="searchbox"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Hae hahmolla, työntekijällä, ajoneuvolla tai työllä…"/></div><InvoiceRows items={own.filter(x => [x.character_name,x.employee_name,x.vehicle,x.work].join(" ").toLowerCase().includes(search.toLowerCase()))} onDelete={deleteInvoice} gross/></section>}

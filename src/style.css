@@ -686,3 +686,5 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .raffle-draw-button{justify-self:start}
 @media(max-width:850px){.raffles-layout{grid-template-columns:1fr}}
 @media(max-width:560px){.raffles-heading{align-items:flex-start}.raffle-card-head{flex-direction:column}}
+
+.raffle-manager-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.raffle-manager-actions .secondary{border:1px solid var(--border,rgba(255,255,255,.15));background:rgba(255,255,255,.04);color:var(--text,#eee);border-radius:9px;padding:10px 13px;font-weight:600;cursor:pointer}
