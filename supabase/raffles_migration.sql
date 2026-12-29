@@ -99,7 +99,7 @@ as $$
 declare
   v_raffle public.raffles;
 begin
-  if not public.is_hayes_director() then raise exception 'Vain toimihenkilöt voivat lopettaa arpamyyntiin.'; end if;
+  if not public.is_hayes_director() then raise exception 'Vain toimihenkilöt voivat lopettaa arpojen myynnin.'; end if;
   select * into v_raffle from public.raffles where id=p_raffle_id for update;
   if not found then raise exception 'Arvontaa ei löytynyt.'; end if;
   if v_raffle.winner_entry_id is not null then raise exception 'Voittaja on jo arvottu.'; end if;
