@@ -184,7 +184,8 @@ function App() {
     if (p?.role === "admin" || p?.role === "toimitusjohtaja" || uid === "0f11ae56-bc1f-4607-9ac5-a1072ccd71db") {
       const [{data:a,error:applicationsError}, {data:e,error:employeesError}, {data:payments,error:paymentsError}] = await Promise.all([
         supabase.rpc("get_hayes_applications"),
-        supabase.from("profiles").select("*").order("created_at", {ascending:false})
+        supabase.from("profiles").select("*").order("created_at", {ascending:false}),
+        supabase.from("payroll_payments").select("*").order("created_at",{ascending:false}).limit(500)
       ]);
       if(applicationsError){
         console.error("Hakemusten lataus epäonnistui:",applicationsError);
@@ -193,7 +194,9 @@ function App() {
         setApplications((a||[]).map(item=>({...item,profiles:{discord_name:item.discord_name,character_name:item.character_name}})));
       }
       if(employeesError) setNotice("Työntekijöiden lataus epäonnistui: "+employeesError.message);
-      setEmployees(e || []);\n      setPayrollPayments(payments || []);\n      if(paymentsError) setNotice("Palkanmaksujen lataus epäonnistui: "+paymentsError.message);
+      setEmployees(e || []);
+      setPayrollPayments(payments || []);
+      if(paymentsError) setNotice("Palkanmaksujen lataus epäonnistui: "+paymentsError.message);\n      setPayrollPayments(payments || []);\n      if(paymentsError) setNotice("Palkanmaksujen lataus epäonnistui: "+paymentsError.message);
     }
     setLoading(false);
     if (pendingLoginSuccess) {
