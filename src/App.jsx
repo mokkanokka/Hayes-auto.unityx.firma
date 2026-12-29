@@ -411,7 +411,7 @@ function App() {
 
   if (!isConfigured) return <SetupScreen />;
   if (loading) return <div className="loading">Ladataan Hayes Autoa…</div>;
-  if (!session) return <div className="login-wrap"><div className="login-card"><div className="brand-mark"><CarFront/></div><div className="eyebrow">HAYES AUTO</div><h1>Hayes Auto -kirjautuminen</h1><p>Kirjaudu Discordilla jatkaaksesi Hayes Auton laskutusjärjestelmään.</p><button className="primary full" onClick={signIn}>Kirjaudu Discordilla</button><small>Vain ylläpitäjien hyväksymät käyttäjät pääsevät järjestelmään.</small></div></div>;
+  if (!session) return <div className="login-wrap"><div className="login-card"><div className="brand-mark"><img src="/hayes-logo.svg" alt="Hayes Auto" /></div><div className="eyebrow">HAYES AUTO</div><h1>Hayes Auto -kirjautuminen</h1><p>Kirjaudu Discordilla jatkaaksesi Hayes Auton laskutusjärjestelmään.</p><button className="primary full" onClick={signIn}>Kirjaudu Discordilla</button><small>Vain ylläpitäjien hyväksymät käyttäjät pääsevät järjestelmään.</small></div></div>;
 
   const isSuperAdmin = session?.user?.id === "0f11ae56-bc1f-4607-9ac5-a1072ccd71db";
   const approved = isSuperAdmin || ["admin","employee","harjoittelija","mekaanikko","kokenut","vara_toimitusjohtaja","toimitusjohtaja"].includes(profile?.role);
@@ -426,7 +426,7 @@ function App() {
     
     <div ref={cursorGlowRef} className="cursor-water-glow" aria-hidden="true"/>
     <aside className={`sidebar ${viewMode==="admin"&&isAdmin?"admin-sidebar":""} ${mobileNav?"open":""}`}>
-      <div className="brand"><div className="brand-mark small"><CarFront/></div><div><b>HAYES AUTO</b><span>{viewMode==="admin"&&isAdmin?"HALLINTAKESKUS":"TYÖNTEKIJÄTILA"}</span></div></div>
+      <div className="brand"><div className="brand-mark small"><img src="/hayes-logo.svg" alt="Hayes Auto" /></div><div><b>HAYES AUTO</b><span>{viewMode==="admin"&&isAdmin?"HALLINTAKESKUS":"TYÖNTEKIJÄTILA"}</span></div></div>
       <div className="nav-label">{viewMode==="admin"&&isAdmin?"HALLINTO":"TYÖPÖYTÄ"}</div>
       {nav.map(([id,label,Icon])=><button key={id} className={`nav-item ${page===id?"active":""}`} onClick={()=>{setPage(id);setMobileNav(false)}}><Icon size={17}/>{label}{id==="applications"&&applications.filter(a=>a.status==="pending").length>0&&<i title="Käsittelemättömiä hakemuksia">{applications.filter(a=>a.status==="pending").length} uutta</i>}</button>)}
       <div className="sidebar-bottom"><div className="user-mini"><div className="avatar">{displayName.slice(0,1).toUpperCase()}</div><div className="user-info"><b>{displayName}</b><span>{profile?.role==="admin" || profile?.role==="toimitusjohtaja"?"Toimitusjohtaja":profile?.role==="vara_toimitusjohtaja"?"Vara-toimitusjohtaja":profile?.role==="kokenut"?"Kokenut":profile?.role==="harjoittelija"?"Harjoittelija":approved?"Mekaanikko":"Ei hyväksytty"}</span></div><button className="icon-btn" title="Kirjaudu ulos" onClick={signOut}><LogOut size={16}/></button></div></div>
@@ -652,7 +652,7 @@ function App() {
   </div>;
 }
 
-function SetupScreen(){return <div className="login-wrap"><div className="login-card"><div className="brand-mark"><CarFront/></div><div className="eyebrow">HAYES AUTO</div><h1>Yhdistä tietokanta</h1><p>Lisää Supabasen projektin osoite ja julkinen anon-avain <code>.env</code>-tiedostoon. Tarkat ohjeet löytyvät projektin README-tiedostosta.</p></div></div>}
+function SetupScreen(){return <div className="login-wrap"><div className="login-card"><div className="brand-mark"><img src="/hayes-logo.svg" alt="Hayes Auto" /></div><div className="eyebrow">HAYES AUTO</div><h1>Yhdistä tietokanta</h1><p>Lisää Supabasen projektin osoite ja julkinen anon-avain <code>.env</code>-tiedostoon. Tarkat ohjeet löytyvät projektin README-tiedostosta.</p></div></div>}
 function Stat({label,value,icon:Icon}){return <div className="stat"><div className="stat-top"><span>{label}</span><Icon size={17}/></div><strong>{value}</strong></div>}
 function PanelTitle({icon:Icon,title,action,onAction}){return <div className="panel-title"><h3><Icon size={17}/>{title}</h3>{action&&(typeof action==="string"?<button className="text-action" onClick={onAction}>{action}</button>:action)}</div>}
 function Empty({text}){return <div className="empty">{text}</div>}
