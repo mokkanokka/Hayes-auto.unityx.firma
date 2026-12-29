@@ -563,7 +563,7 @@ function App() {
     const {error} = await supabase.from("applications").update({status, reviewed_at:new Date().toISOString()}).eq("id",id);
     if (error) return setNotice(error.message);
     if (status === "approved") {
-      const {error:pe} = await supabase.from("profiles").update({role:"mekaanikko", application_status:"approved"}).eq("id",userId);
+      const {error:pe} = await supabase.from("profiles").update({role:"harjoittelija", application_status:"approved"}).eq("id",userId);
       if (pe) return setNotice(pe.message);
     } else {
       await supabase.from("profiles").update({application_status:"rejected"}).eq("id",userId);
