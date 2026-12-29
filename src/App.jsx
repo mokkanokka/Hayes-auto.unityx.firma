@@ -35,7 +35,7 @@ function App() {
   const [raffleEntries,setRaffleEntries]=useState([]);
   const [newRaffleTitle,setNewRaffleTitle]=useState("");
   const [newRaffleEndDate,setNewRaffleEndDate]=useState("");
-  const [newRafflePrice,setNewRafflePrice]=useState("1000");
+  const [newRafflePrice,setNewRafflePrice]=useState("");
   const [raffleBuyerName,setRaffleBuyerName]=useState("");
   const [raffleTicketCount,setRaffleTicketCount]=useState("1");
   const [selectedRaffleId,setSelectedRaffleId]=useState("");
@@ -378,7 +378,7 @@ function App() {
     const {data,error}=await supabase.from("raffles").insert({title:newRaffleTitle.trim(),sales_end_date:newRaffleEndDate,ticket_price:price,created_by:session.user.id,created_by_name:displayName}).select("*").single();
     setRaffleBusy(false);
     if(error)return setNotice("Arvonnan luonti epäonnistui: "+error.message);
-    setRaffles(prev=>[data,...prev]);setSelectedRaffleId(data.id);setNewRaffleTitle("");setNewRaffleEndDate("");setNewRafflePrice("1000");
+    setRaffles(prev=>[data,...prev]);setSelectedRaffleId(data.id);setNewRaffleTitle("");setNewRaffleEndDate("");setNewRafflePrice("");
     await logActivity("Arvonta luotu",data.title+" · Arvan hinta "+money(price)+" · Arpamyynti päättyy "+dateFi(data.sales_end_date));
     setNotice("Arvonta luotu onnistuneesti.");
   }
