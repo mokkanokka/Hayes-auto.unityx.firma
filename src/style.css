@@ -618,3 +618,34 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .payroll-history-row>div{display:grid;gap:4px}
 @media(max-width:1050px){.payroll-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.payroll-toolbar{align-items:flex-start;flex-direction:column}.payroll-tools{width:100%;flex-wrap:wrap}}
 @media(max-width:760px){.payroll-table-head{display:none}.payroll-employee{grid-template-columns:1fr 1fr;gap:10px;padding:15px}.payroll-employee-main,.payroll-detail{grid-column:1/-1}.payroll-bonus-form>*{width:100%!important}.payroll-tools input{flex:1}.payroll-tools .segmented-control{width:100%;justify-content:space-between}}
+
+/* Payroll confirmation modal and collapsible invoice details */
+.payroll-employee{position:relative}
+.payroll-expand{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:7px;padding:5px 0;border:0;background:transparent;color:var(--muted,#929aa6);font-size:12px;cursor:pointer}
+.payroll-expand svg{transition:transform .2s ease}
+.payroll-expand svg.is-open{transform:rotate(180deg)}
+.payroll-expand:hover{color:#65adff}
+.payroll-modal-backdrop{z-index:120}
+.payroll-confirm-modal{width:min(100%,430px);max-height:min(90vh,760px);overflow-y:auto}
+.payroll-confirm-modal .modal-head{padding-bottom:18px}
+.payroll-confirm-modal .eyebrow{display:flex;align-items:center;gap:7px;color:#67adff}
+.payroll-confirm-content{padding:0 20px 20px;display:grid;gap:16px}
+.payroll-breakdown{background:rgba(255,255,255,.035);border:1px solid var(--border,rgba(255,255,255,.08));border-radius:10px;padding:12px;display:grid;gap:8px}
+.payroll-breakdown>div{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}
+.payroll-breakdown span{color:var(--muted,#929aa6)}
+.payroll-breakdown .negative{color:#ef7373}
+.payroll-field{display:grid;gap:7px;color:var(--muted,#aab2bd);font-size:12px}
+.payroll-field input{width:100%;background:var(--input,#10141a);border:1px solid var(--border,rgba(255,255,255,.12));border-radius:9px;padding:11px 12px;color:var(--text,#f4f6f8);font:inherit;font-size:14px;outline:none}
+.payroll-field input:focus{border-color:#438fe0;box-shadow:0 0 0 2px rgba(67,143,224,.15)}
+.payroll-advance-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:10px;background:rgba(255,255,255,.025);cursor:pointer}
+.payroll-advance-toggle>span{display:grid;gap:5px}
+.payroll-advance-toggle b{font-size:13px}
+.payroll-advance-toggle small{font-size:12px;line-height:1.45;color:var(--muted,#929aa6)}
+.payroll-advance-toggle input{position:absolute;opacity:0;pointer-events:none}
+.payroll-advance-toggle i{width:34px;height:20px;flex-shrink:0;border-radius:20px;background:#424a55;position:relative;transition:background .2s}
+.payroll-advance-toggle i:after{content:"";position:absolute;width:14px;height:14px;top:3px;left:3px;border-radius:50%;background:white;transition:transform .2s}
+.payroll-advance-toggle input:checked+i{background:#367fca}
+.payroll-advance-toggle input:checked+i:after{transform:translateX(14px)}
+.payroll-modal-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:16px;border-top:1px solid var(--border,rgba(255,255,255,.08))}
+.payroll-modal-actions .primary:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:520px){.payroll-confirm-modal{width:calc(100vw - 24px)}.payroll-confirm-content{padding:0 15px 16px}.payroll-modal-actions{position:sticky;bottom:-1px;background:var(--panel,#15191f);padding-bottom:4px}}
