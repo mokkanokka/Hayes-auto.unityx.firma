@@ -49,6 +49,8 @@ function App() {
   const [salaryDialogBusy, setSalaryDialogBusy] = useState(false);
   const [payrollSearch, setPayrollSearch] = useState("");
   const [payrollFilter, setPayrollFilter] = useState("unpaid");
+  const [payrollSort, setPayrollSort] = useState("highest");
+  const [payrollTargetOnly, setPayrollTargetOnly] = useState(false);
   const [bonusEmployee, setBonusEmployee] = useState("");
   const [bonusAmount, setBonusAmount] = useState("");
   const [bonusNote, setBonusNote] = useState("");
@@ -897,10 +899,15 @@ function App() {
           const lastRegular=paid.filter(p=>p.payment_type==="salary"&&!p.is_advance).reduce((latest,p)=>!latest||new Date(p.created_at)>new Date(latest)?p.created_at:latest,null);
           const advances=paid.filter(p=>p.is_advance&&(!lastRegular||new Date(p.created_at)>new Date(lastRegular))).reduce((sum,p)=>sum+Number(p.amount||0),0);
           const due=Math.max(0,accrued-advances);
-          return {...e,pending,paid,due,accrued,advances,invoiceGross:pending.reduce((sum,x)=>sum+Number(x.amount||0),0),count:pending.length};
+          const lastRegularAt=lastRegular?new Date(lastRegular):null;
+          const weeklyGross=invoices.filter(x=>x.created_by===e.id&&new Date(x.created_at)>=weekStart()&&(!lastRegularAt||new Date(x.created_at)>lastRegularAt)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+          const weeklyTarget=Number(weeklyTargets[e.role]??500000);
+          return {...e,pending,paid,due,accrued,advances,invoiceGross:pending.reduce((sum,x)=>sum+Number(x.amount||0),0),count:pending.length,weeklyGross,weeklyTarget,targetReached:weeklyTarget<=0||weeklyGross>=weeklyTarget};
         });
         const rows=allRows.filter(e=>!payrollSearch||[e.discord_name,e.character_name,e.role].join(" ").toLowerCase().includes(payrollSearch.toLowerCase()))
-          .filter(e=>payrollFilter==="all"||(payrollFilter==="unpaid"?e.count>0:e.paid.length>0));
+          .filter(e=>payrollFilter==="all"||(payrollFilter==="unpaid"?e.count>0:e.paid.length>0))
+          .filter(e=>!payrollTargetOnly||e.targetReached)
+          .sort((a,b)=>payrollSort==="lowest"?a.invoiceGross-b.invoiceGross:b.invoiceGross-a.invoiceGross);
         const dueTotal=allRows.reduce((sum,e)=>sum+e.due,0);
         const paidTotal=payrollPayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
         const unpaidCount=activeEmployees.reduce((sum,e)=>sum+invoices.filter(x=>x.created_by===e.id&&!paidIds.has(String(x.id))).length,0);
@@ -912,10 +919,10 @@ function App() {
             <div className="payroll-stat"><span>Yrityksen osuus</span><strong>{money(invoices.reduce((sum,x)=>sum+invoiceNet(x),0)-invoices.reduce((sum,x)=>sum+Number(x.commission_amount||0),0))}</strong><small>Verojen jälkeinen osuus ennen muita kuluja</small></div>
           </div>
           <section className="panel payroll-panel">
-            <div className="payroll-toolbar"><div><h3>Palkanmaksu</h3><p className="muted">Tarkastele kertyneitä palkkoja ja merkitse maksut tehdyiksi.</p></div><div className="payroll-tools"><div className="segmented-control"><button className={payrollFilter==="unpaid"?"selected":""} onClick={()=>setPayrollFilter("unpaid")}>Maksamattomat</button><button className={payrollFilter==="all"?"selected":""} onClick={()=>setPayrollFilter("all")}>Kaikki</button><button className={payrollFilter==="paid"?"selected":""} onClick={()=>setPayrollFilter("paid")}>Maksettuja</button></div><input value={payrollSearch} onChange={e=>setPayrollSearch(e.target.value)} placeholder="Etsi työntekijää…"/></div></div>
+            <div className="payroll-toolbar"><div><h3>Palkanmaksu</h3><p className="muted">Tarkastele kertyneitä palkkoja ja merkitse maksut tehdyiksi.</p></div><div className="payroll-tools"><div className="segmented-control"><button className={payrollFilter==="unpaid"?"selected":""} onClick={()=>setPayrollFilter("unpaid")}>Maksamattomat</button><button className={payrollFilter==="all"?"selected":""} onClick={()=>setPayrollFilter("all")}>Kaikki</button><button className={payrollFilter==="paid"?"selected":""} onClick={()=>setPayrollFilter("paid")}>Maksettuja</button></div><select aria-label="Järjestä laskutuksen mukaan" value={payrollSort} onChange={e=>setPayrollSort(e.target.value)}><option value="highest">Eniten laskuttaneet ensin</option><option value="lowest">Vähiten laskuttaneet ensin</option></select><button type="button" className={`secondary compact ${payrollTargetOnly?"selected":""}`} aria-pressed={payrollTargetOnly} onClick={()=>setPayrollTargetOnly(v=>!v)}>Viikkotavoite täynnä</button><input value={payrollSearch} onChange={e=>setPayrollSearch(e.target.value)} placeholder="Etsi työntekijää…"/></div></div>
             <form className="payroll-bonus-form" onSubmit={payBonus}><div><b>Maksa bonus</b><small>Kirjaa erillinen bonus työntekijälle.</small></div><select required value={bonusEmployee} onChange={e=>setBonusEmployee(e.target.value)}><option value="">Valitse työntekijä</option>{activeEmployees.map(e=><option key={e.id} value={e.id}>{e.discord_name||e.character_name||"Työntekijä"}</option>)}</select><input required type="number" min="1" step="1" value={bonusAmount} onChange={e=>setBonusAmount(e.target.value)} placeholder="Summa (€)"/><input value={bonusNote} onChange={e=>setBonusNote(e.target.value)} placeholder="Bonuksen selite"/><button className="primary compact"><Plus size={15}/> Kirjaa bonus</button></form>
             <div className="payroll-table-head"><span>Työntekijä</span><span>Rooli</span><span>Laskutukset</span><span>Maksettava palkka</span><span>Toiminto</span></div>
-            {rows.length?rows.map(e=><div className="payroll-employee" key={e.id}><div className="payroll-employee-main"><UserAvatar url={e.discord_avatar_url} name={e.discord_name}/><div><b>{e.discord_name||"Discord-käyttäjä"}</b><small>{e.count} maksamatonta laskua · {e.paid.length} aiempaa maksua</small></div></div><span className="payroll-role">{roleNames[e.role]||e.role}</span><b>{money(e.invoiceGross)}</b><strong className="payroll-accent">{money(e.due)}</strong><div>{e.count>0?<button className="primary compact" onClick={()=>openSalaryDialog(e)}>Maksa palkka</button>:<span className="muted">Ei avoimia palkkoja</span>}</div>
+            {rows.length?rows.map(e=><div className="payroll-employee" key={e.id}><div className="payroll-employee-main"><UserAvatar url={e.discord_avatar_url} name={e.discord_name}/><div><b>{e.discord_name||"Discord-käyttäjä"}</b><small>{e.count} maksamatonta laskua · {e.paid.length} aiempaa maksua · Viikkotavoite {e.targetReached?"täynnä":`${money(e.weeklyGross)} / ${money(e.weeklyTarget)}`}</small></div></div><span className="payroll-role">{roleNames[e.role]||e.role}</span><b>{money(e.invoiceGross)}</b><strong className="payroll-accent">{money(e.due)}</strong><div>{e.count>0?<button className="primary compact" onClick={()=>openSalaryDialog(e)}>Maksa palkka</button>:<span className="muted">Ei avoimia palkkoja</span>}</div>
               {e.count>0&&<><button type="button" className="payroll-expand" aria-expanded={!!expandedPayroll[e.id]} onClick={()=>setExpandedPayroll(prev=>({...prev,[e.id]:!prev[e.id]}))}><ChevronDown size={15} className={expandedPayroll[e.id]?"is-open":""}/><span>{expandedPayroll[e.id]?"Piilota laskutukset":"Näytä laskutukset"} ({e.count} kpl)</span></button>{expandedPayroll[e.id]&&<div className="payroll-detail"><span>Maksamattomat työt ({e.count} kpl)</span>{e.pending.slice(0,12).map(x=><div className="payroll-invoice" key={x.id}><span>{dateFi(x.created_at)} · {x.work}</span><b>{money(x.commission_amount??(invoiceNet(x)*Number(x.commission_rate??30)/100))}</b></div>)}</div>}</>}
             </div>):<Empty text="Tällä suodatuksella ei löytynyt työntekijöitä."/>}
           </section>
