@@ -832,3 +832,26 @@ button:disabled{cursor:not-allowed;opacity:.55}
   .payroll-tools .payroll-sort-select{flex:1;min-width:170px;max-width:none}
   .payroll-tools .payroll-target-toggle{flex:1}
 }
+
+
+/* Työntekijän profiili hallintapaneelissa */
+.employee-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.employee-profile-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.employee-profile-panel{display:flex;flex-direction:column;gap:20px}
+.employee-profile-heading{display:flex;align-items:center;gap:14px;padding:4px 0 18px;border-bottom:1px solid var(--border,rgba(255,255,255,.09))}
+.employee-profile-heading h2{margin:0 0 5px;font-size:20px}
+.employee-profile-heading p{margin:0 0 4px;color:var(--muted,#9aa4b2)}
+.employee-profile-heading small{color:var(--muted,#9aa4b2);font-size:12px}
+.employee-profile-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.employee-profile-stat{display:flex;flex-direction:column;gap:7px;min-width:0;padding:16px;border:1px solid var(--border,rgba(255,255,255,.09));border-radius:13px;background:var(--panel-soft,rgba(255,255,255,.025))}
+.employee-profile-stat span{font-size:12px;color:var(--muted,#9aa4b2)}
+.employee-profile-stat strong{font-size:clamp(19px,3vw,26px);font-weight:750;overflow-wrap:anywhere}
+.employee-profile-stat small{font-size:11px;color:var(--muted,#9aa4b2)}
+.employee-profile-section{display:flex;flex-direction:column;gap:10px}
+.employee-profile-section h3{display:flex;align-items:center;gap:8px;margin:0 0 3px;font-size:15px}
+.employee-profile-history-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--border,rgba(255,255,255,.08))}
+.employee-profile-history-row>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.employee-profile-history-row b{font-size:13px;overflow-wrap:anywhere}
+.employee-profile-history-row span{font-size:11px;color:var(--muted,#9aa4b2);overflow-wrap:anywhere}
+.employee-profile-history-row>strong{font-size:13px;white-space:nowrap}
+@media(max-width:700px){.employee-row{align-items:flex-start;flex-wrap:wrap}.employee-actions{width:100%;justify-content:flex-start;padding-left:52px}.employee-actions select{max-width:100%;min-width:0}.employee-profile-stats{grid-template-columns:1fr}.employee-profile-history-row{align-items:flex-start}}
