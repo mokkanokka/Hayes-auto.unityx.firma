@@ -803,3 +803,32 @@ button:disabled{cursor:not-allowed;opacity:.55}
   .activity-calendar-heading>.activity-calendar-tools{width:100%}
   .activity-calendar-tools select{flex:1;min-width:0;max-width:none}
 }
+
+
+/* Payroll toolbar controls – match the dark Hayes Auto theme */
+.payroll-tools .payroll-sort-select{
+  min-width:190px;max-width:220px;padding:10px 34px 10px 12px;
+  color:#dce7f5;background:#101722;border:1px solid rgba(104,157,216,.25);
+  border-radius:9px;font:inherit;font-size:12px;line-height:1.3;
+  color-scheme:dark;cursor:pointer;outline:none;
+  transition:border-color .18s ease,background .18s ease,box-shadow .18s ease;
+}
+.payroll-tools .payroll-sort-select:hover{border-color:rgba(91,163,245,.55);background:#121d2b}
+.payroll-tools .payroll-sort-select:focus{border-color:#438edb;box-shadow:0 0 0 3px rgba(67,142,219,.14)}
+.payroll-tools .payroll-sort-select option{background:#101722;color:#dce7f5}
+.payroll-tools .payroll-target-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:40px;padding:9px 13px;border:1px solid rgba(104,157,216,.25);
+  border-radius:9px;background:#101722;color:#aab8ca;
+  font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;
+  transition:all .18s ease;
+}
+.payroll-tools .payroll-target-toggle:hover{border-color:rgba(91,163,245,.55);color:#dcecff;background:#142235}
+.payroll-tools .payroll-target-toggle.selected{
+  color:#a9d4ff;background:rgba(39,112,184,.2);
+  border-color:rgba(77,157,235,.65);box-shadow:inset 0 0 0 1px rgba(77,157,235,.12);
+}
+@media(max-width:760px){
+  .payroll-tools .payroll-sort-select{flex:1;min-width:170px;max-width:none}
+  .payroll-tools .payroll-target-toggle{flex:1}
+}
