@@ -47,3 +47,5 @@ insert into public.role_permissions(role_key,permissions) values
 ('toimitusjohtaja','{"admin_panel":true,"home":true,"payroll":true,"raffles":true,"prices":true,"statistics":true,"applications":true,"employees":true,"commissions":true,"weekly_targets":true,"notices":true,"activity":true,"manage_permissions":true}'),
 ('admin','{"admin_panel":true,"home":true,"payroll":true,"raffles":true,"prices":true,"statistics":true,"applications":true,"employees":true,"commissions":true,"weekly_targets":true,"notices":true,"activity":true}')
 on conflict (role_key) do nothing;
+
+update public.role_permissions set permissions = coalesce(permissions, '{}'::jsonb) || '{"manage_permissions":true}'::jsonb, updated_at = now() where role_key = 'toimitusjohtaja';
