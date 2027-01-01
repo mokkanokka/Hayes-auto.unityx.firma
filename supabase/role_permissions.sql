@@ -6,6 +6,9 @@ create table if not exists public.role_permissions (
 
 alter table public.role_permissions enable row level security;
 
+-- Table privileges are required in addition to the RLS policies below.
+grant select, insert, update, delete on table public.role_permissions to authenticated;
+
 drop policy if exists "Authenticated users can read role permissions" on public.role_permissions;
 create policy "Authenticated users can read role permissions"
 on public.role_permissions for select to authenticated using (true);
